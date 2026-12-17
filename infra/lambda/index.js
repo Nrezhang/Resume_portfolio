@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { existsSync } = require('node:fs');
 const { OAuth2Client } = require('google-auth-library');
 const {
   DynamoDBClient,
@@ -17,6 +18,7 @@ const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 let cachedAuthConfig;
 let authConfigExpiresAt = 0;
 const googleClient = new OAuth2Client();
+const yellowstoneEnabled = existsSync(`${__dirname}/yellowstone`);
 
 function response(statusCode, body, extraHeaders = {}) {
   return {
@@ -77,8 +79,9 @@ async function getAuthConfig() {
   return cachedAuthConfig;
 }
 
-function allowedEmails(config) {
-  const entries = Array.isArray(config.allowedEmails) ? config.allowedEmails : String(config.allowedEmails || '').split(',');
+function allowedEmails(config, field = 'allowedEmails') {
+  const value = config[field];
+  const entries = Array.isArray(value) ? value : String(value || '').split(',');
   return new Set(entries.map((email) => String(email).trim().toLowerCase()).filter(Boolean));
 }
 
@@ -94,16 +97,20 @@ async function googleIdentity(credential) {
     const identity = ticket.getPayload();
     const email = typeof identity?.email === 'string' ? identity.email.trim().toLowerCase() : '';
     if (!identity?.email_verified || !email) return null;
-    return { email, allowed: emails.has(email) };
+    return {
+      email,
+      allowed: emails.has(email),
+      yellowstoneGuest: allowedEmails(config, 'yellowstoneAllowedEmails').has(email),
+    };
   } catch {
     return null;
   }
 }
 
-async function getContent() {
+async function getContent(id = 'portfolio') {
   const result = await dynamo.send(new GetItemCommand({
     TableName: process.env.CONTENT_TABLE,
-    Key: { id: { S: 'portfolio' } },
+    Key: { id: { S: id } },
     ConsistentRead: true,
   }));
   return result.Item?.content?.S ? JSON.parse(result.Item.content.S) : null;
@@ -130,6 +137,21 @@ exports.handler = async (event) => {
     if (method === 'GET' && route === '/content') {
       const content = await getContent();
       return content ? response(200, content) : response(404, { message: 'Using bundled content until the first save.' });
+    }
+
+    if (route === '/yellowstone' && yellowstoneEnabled) {
+      if (method === 'GET') {
+        const config = await getAuthConfig();
+        return response(200, { googleClientId: config.googleClientId });
+      }
+      if (method === 'POST') {
+        const identity = await googleIdentity(parseBody(event).credential);
+        if (!identity?.allowed && !identity?.yellowstoneGuest) {
+          return response(401, { message: 'An approved Google account is required.' });
+        }
+        const content = await getContent('yellowstone');
+        return content ? response(200, content) : response(404, { message: 'Yellowstone is offline.' });
+      }
     }
 
     if (method === 'POST' && route === '/auth/google') {
