@@ -39,6 +39,7 @@
           <button type="button" aria-pressed="true" data-tab="itinerary">Itinerary</button>
           <button type="button" aria-pressed="false" data-tab="bookings">Bookings</button>
           <button type="button" aria-pressed="false" data-tab="budget">Budget</button>
+          <button type="button" aria-pressed="false" data-tab="packing">Packing</button>
         </nav>
         <details class="trip-tools" id="trip-tools">
           <summary>Trip tools</summary>
@@ -66,6 +67,16 @@
       </section>
       <section id="bookings" hidden aria-label="Bookings"></section>
       <section id="budget" hidden aria-label="Budget"></section>
+      <section id="packing" hidden aria-label="Packing">
+        <div class="pack-cover">
+          <header class="pack-mast"><h2>Packing list</h2>
+            <label class="pack-shared"><input type="checkbox" id="shared-packing"> Shared only</label>
+          </header>
+          <div id="bag-filters" role="group" aria-label="Choose a traveler’s page"></div>
+          <p id="pack-notice" class="notice" role="status"></p>
+          <div id="pack-list" class="pack-spread"></div>
+        </div>
+      </section>
     </section>
   </main>
   <dialog id="editor" aria-labelledby="edit-title">

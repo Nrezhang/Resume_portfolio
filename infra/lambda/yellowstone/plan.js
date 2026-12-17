@@ -30,6 +30,9 @@ function validPlan(plan) {
           clock(activity.time) && text(activity.place, 180) && text(activity.notes) &&
           status(activity.status, ['Planned', 'Proposed', 'Confirmed']));
     }) &&
+    (plan.packing === undefined || list(plan.packing, (item) => item && id(item.id) && named(item.title) &&
+      status(item.priority, ['Essential', 'Optional']) && (item.bag0 || item.bag1) &&
+      [item.bag0, item.bag1].every((state) => status(state, ['', 'To buy', 'To pack', 'Packed'])))) &&
     list(plan.bookings, (booking) => booking && id(booking.id) && named(booking.title) &&
       text(booking.date, 80) && text(booking.details) && bookingUrl(booking.url) &&
       status(booking.status, ['To book', 'Optional', 'Confirmed'])) &&

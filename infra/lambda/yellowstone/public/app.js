@@ -33,6 +33,8 @@ let tab = 'itinerary';
 let dayIndex = 0;
 let wholeTrip = false;
 let bookingFilter = 'All';
+let mobileBag = 0;
+let lastPackingStroke;
 let refreshing = false;
 let edit;
 let pendingConflict;
@@ -108,7 +110,7 @@ function resetSession() {
   sessionStorage.removeItem(sessionKey);
   $('editor').close();
   $('edit-fields').replaceChildren();
-  for (const id of ['dates', 'agenda', 'route', 'bookings', 'budget', 'trip-dates']) $(id).replaceChildren();
+  for (const id of ['dates', 'agenda', 'route', 'bookings', 'budget', 'pack-list', 'pack-notice', 'bag-filters', 'trip-dates']) $(id).replaceChildren();
   mapLayers?.clearLayers();
   pinMarkers.clear();
   edit = undefined;
@@ -232,11 +234,12 @@ function render(fit = false) {
   const first = dateText(days[0].date, { month: 'short', day: 'numeric', year: 'numeric' });
   const last = dateText(days.at(-1).date, { month: 'short', day: 'numeric', year: 'numeric' });
   $('trip-dates').textContent = first + ' – ' + last + ' · ' + travelers.join(' & ');
-  for (const section of ['itinerary', 'bookings', 'budget']) $(section).hidden = tab !== section;
+  for (const section of ['itinerary', 'bookings', 'budget', 'packing']) $(section).hidden = tab !== section;
   for (const toggle of document.querySelectorAll('[data-tab]')) toggle.setAttribute('aria-pressed', String(toggle.dataset.tab === tab));
   if (tab === 'itinerary') renderItinerary(fit);
   if (tab === 'bookings') renderBookings();
   if (tab === 'budget') renderBudget();
+  if (tab === 'packing') renderPacking();
 }
 
 function renderItinerary(fit) {
@@ -333,6 +336,102 @@ function renderBookings() {
   if (!list.children.length) list.append(el('li', 'helper', 'No bookings in this view.'));
   section.append(header, filters, list);
   $('bookings').replaceChildren(section);
+}
+
+function packingRow(item, key, name) {
+  const row = el('li', 'pack-row');
+  const label = el('label', 'pack-check');
+  const check = el('input');
+  check.type = 'checkbox';
+  check.checked = item[key] === 'Packed';
+  check.dataset.packKey = key + item.id;
+  check.setAttribute('aria-label', item.title + ' packed for ' + name);
+  const title = el('span', 'pack-writing', item.title);
+  if (check.checked && lastPackingStroke?.key === check.dataset.packKey) {
+    const age = performance.now() - lastPackingStroke.time;
+    if (age < 240) {
+      title.classList.add('inking');
+      title.style.animationDelay = '-' + age + 'ms';
+    }
+  }
+  check.addEventListener('change', () => {
+    lastPackingStroke = check.checked ? { key: check.dataset.packKey, time: performance.now() } : null;
+    title.classList.toggle('inking', check.checked);
+    save({ group: 'packing', before: item, after: { [key]: check.checked ? 'Packed' : 'To pack' } });
+  });
+  label.append(check, title);
+  if (item[key] === 'To buy') label.append(el('small', 'buy-note', 'to buy'));
+  const editButton = button('✎', () => openEditor('packing', item), 'pack-pencil');
+  editButton.title = 'Edit ' + item.title;
+  editButton.setAttribute('aria-label', editButton.title);
+  editButton.dataset.packKey = 'edit-' + key + item.id;
+  row.append(label, editButton);
+  return row;
+}
+
+function packingPage(name, index, sharedOnly, openSuggestions) {
+  const { travelers, packing = [] } = trip.plan;
+  const key = 'bag' + index;
+  const assigned = packing.filter(item => item[key]);
+  const items = assigned.filter(item => !sharedOnly || (item.bag0 && item.bag1));
+  const page = el('section', 'pack-page');
+  page.dataset.selected = String(index === mobileBag);
+  page.setAttribute('aria-label', name + '’s packing list');
+  const head = el('header', 'pack-page-head');
+  head.append(el('h3', '', name + '’s bag'),
+    el('span', 'pack-tally', assigned.filter(item => item[key] === 'Packed').length + '/' + assigned.length + ' packed'));
+  page.append(head);
+  for (const priority of ['Essential', 'Optional']) {
+    const group = items.filter(item => item.priority === priority);
+    if (!group.length) continue;
+    page.append(el('h4', 'pack-category', priority === 'Essential' ? 'Essentials' : 'Optional'));
+    const list = el('ul', 'pack-lines');
+    list.append(...group.map(item => packingRow(item, key, name)));
+    page.append(list);
+  }
+  if (!items.length) page.append(el('p', 'empty-bag', sharedOnly ? 'No shared items yet.' : 'Your list is empty.'));
+  const add = button('+ Add item', () => openEditor('packing', null, undefined, index), 'pack-add');
+  add.dataset.packKey = 'new-' + key;
+  add.setAttribute('aria-label', 'Add item to ' + name + '’s bag');
+  page.append(add);
+  const suggestions = packing.filter(item => !item[key]);
+  if (suggestions.length && !sharedOnly) {
+    const other = travelers[1 - index];
+    const details = el('details', 'pack-copy');
+    details.open = openSuggestions ?? !assigned.length;
+    details.dataset.bag = key;
+    const summary = el('summary', '', 'From ' + other + '’s bag');
+    summary.dataset.packKey = 'from-' + key;
+    summary.append(el('small', '', String(suggestions.length)));
+    const list = el('ul', 'pack-lines');
+    for (const item of suggestions) {
+      const row = el('li');
+      const copy = button('', () => save({ group: 'packing', before: item, after: { [key]: 'To pack' } }), 'pack-copy-item');
+      copy.dataset.packKey = key + item.id;
+      copy.setAttribute('aria-label', 'Add ' + item.title + ' to ' + name + '’s list');
+      copy.append(el('span', 'pack-plus', '+'), el('span', '', item.title));
+      row.append(copy);
+      list.append(row);
+    }
+    details.append(summary, list);
+    page.append(details);
+  }
+  return page;
+}
+
+function renderPacking(focusKey = document.activeElement.dataset.packKey) {
+  const { travelers } = trip.plan;
+  const openByBag = new Map(Array.from($('pack-list').querySelectorAll('details'), d => [d.dataset.bag, d.open]));
+  $('bag-filters').replaceChildren(...travelers.map((name, index) => {
+    const control = button(name, () => { mobileBag = index; renderPacking(); }, 'pack-tab');
+    control.dataset.packKey = 'tab-' + index;
+    control.setAttribute('aria-pressed', String(mobileBag === index));
+    return control;
+  }));
+  $('pack-list').replaceChildren(...travelers.map((name, i) =>
+    packingPage(name, i, $('shared-packing').checked, openByBag.get('bag' + i))));
+  if (focusKey) Array.from($('packing').querySelectorAll('[data-pack-key]'))
+    .find(control => control.dataset.packKey === focusKey)?.focus({ preventScroll: true });
 }
 
 function renderBudget() {
@@ -479,6 +578,11 @@ const fieldsFor = {
     ['status', 'Status', 'select', ['To book', 'Optional', 'Confirmed']],
     ['url', 'Booking link (HTTPS)', 'url'], ['details', 'Reservation details', 'textarea'],
   ],
+  packing: () => [
+    ['title', 'Item', 'text', true], ['priority', 'Priority', 'select', ['Essential', 'Optional']],
+    ...trip.plan.travelers.map((name, index) => ['bag' + index, name + '’s bag', 'select',
+      [['', 'Leave off list'], 'To pack', 'To buy', 'Packed']]),
+  ],
   expenses: () => [
     ['title', 'Expense', 'text', true], ['estimate', 'Estimated price (USD)', 'number'], ['actual', 'Actual payment (USD)', 'number'],
     ['payer', 'Who paid?', 'select', [['', 'Unassigned'], ...trip.plan.travelers.map((name, index) => [String(index), name])]],
@@ -489,9 +593,15 @@ const fieldsFor = {
 const defaults = {
   activities: { status: 'Planned' }, bookings: { status: 'To book' }, expenses: { split: 'even' },
 };
-const groupNames = { activities: 'activity', bookings: 'booking', expenses: 'expense' };
+const groupNames = { packing: 'packing item', activities: 'activity', bookings: 'booking', expenses: 'expense' };
 
-function openEditor(group, item = null, date = item?.date) {
+function openEditor(group, item = null, date = item?.date, bagIndex = mobileBag) {
+  if (saving) return;
+  if (group === 'packing') {
+    defaults.packing = { priority: 'Essential',
+      bag0: bagIndex === 0 || $('shared-packing').checked ? 'To pack' : '',
+      bag1: bagIndex === 1 || $('shared-packing').checked ? 'To pack' : '' };
+  }
   edit = { group, before: item === null ? null : structuredClone(item), date: group === 'activities' || group === 'day' ? date : undefined };
   $('edit-title').textContent = group === 'day' ? 'Edit day'
     : (item ? 'Edit ' : 'Add ') + groupNames[group];
@@ -539,6 +649,12 @@ function showConflict(error, operation) {
 async function save(operation, keep = false) {
   if (saving) return;
   saving = true;
+  const quickCheck = operation.group === 'packing' && !$('editor').open;
+  const packFocus = document.activeElement.dataset.packKey;
+  if (quickCheck) {
+    $('pack-notice').textContent = '';
+    $('pack-list').inert = true;
+  }
   $('save-item').disabled = true;
   $('remove-item').disabled = true;
   $('apply-conflict').disabled = true;
@@ -570,7 +686,12 @@ async function save(operation, keep = false) {
     }
     throw new Error('The trip is still changing. Try saving again.');
   } catch (error) {
-    if (error instanceof EditConflict) {
+    if (quickCheck) {
+      $('pack-notice').textContent = error instanceof EditConflict
+        ? 'This item changed on the other device. Review the checklist and try again.'
+        : 'Could not update the checklist. ' + error.message;
+      setSync('Not saved', 'error');
+    } else if (error instanceof EditConflict) {
       showConflict(error, operation);
       setSync('Review conflicting edit', 'error');
     } else {
@@ -579,6 +700,10 @@ async function save(operation, keep = false) {
     }
   } finally {
     saving = false;
+    if (quickCheck) {
+      $('pack-list').inert = false;
+      if (trip && tab === 'packing') renderPacking(packFocus);
+    }
     $('save-item').disabled = false;
     $('remove-item').disabled = false;
     $('apply-conflict').disabled = false;
@@ -593,6 +718,10 @@ $('edit-form').addEventListener('submit', (event) => {
   for (const [name, , type] of fieldsFor[edit.group]()) {
     const value = String(data.get(name) || '').trim();
     after[name] = type === 'number' ? (value === '' ? null : Math.round(Number(value) * 100)) : value;
+  }
+  if (edit.group === 'packing' && !after.bag0 && !after.bag1) {
+    $('edit-notice').textContent = 'Choose at least one bag for this item.';
+    return;
   }
   if (after.url && !after.url.startsWith('https://')) {
     $('edit-notice').textContent = 'Enter an HTTPS booking link.';
@@ -632,6 +761,7 @@ $('export').addEventListener('click', () => {
   download.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
+$('shared-packing').addEventListener('change', () => renderPacking());
 $('sign-out').addEventListener('click', signOut);
 $('map-toggle').addEventListener('click', () => { wholeTrip = !wholeTrip; updateMap(true); });
 for (const toggle of document.querySelectorAll('[data-tab]')) {
