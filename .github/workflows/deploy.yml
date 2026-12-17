@@ -52,13 +52,19 @@ jobs:
         run: aws s3 sync client/build/static "s3://${{ vars.AWS_SITE_BUCKET }}/static" --delete --cache-control "public,max-age=31536000,immutable"
       - name: Upload site shell and public files
         run: aws s3 sync client/build "s3://${{ vars.AWS_SITE_BUCKET }}" --delete --exclude "static/*" --exclude "yellowstone" --exclude "yellowstone/*" --cache-control "public,max-age=0,must-revalidate"
+      - name: Upload Yellowstone planner
+        run: |
+          if [[ -d infra/lambda/yellowstone/public ]]; then
+            bash infra/lambda/yellowstone/site.sh deploy
+          fi
       - name: Invalidate CloudFront
         run: aws cloudfront create-invalidation --distribution-id "${{ vars.AWS_CLOUDFRONT_DISTRIBUTION_ID }}" --paths "/*"
       - name: Verify deployed content and assets
         timeout-minutes: 8
         run: |
           for attempt in {1..12}; do
-            if npm run check:content-release -- --deployed; then
+            if npm run check:content-release -- --deployed &&
+              { [[ ! -d infra/lambda/yellowstone/public ]] || bash infra/lambda/yellowstone/site.sh verify; }; then
               exit 0
             fi
             echo "Public deployment verification attempt ${attempt}/12 failed; allowing time for CloudFront propagation."

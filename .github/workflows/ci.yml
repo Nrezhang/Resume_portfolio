@@ -50,6 +50,11 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm ci --prefix infra/lambda --omit=dev --ignore-scripts
       - run: npm run test:api
+      - name: Test Yellowstone planner
+        run: |
+          if [[ -f infra/lambda/yellowstone/planner.test.js ]]; then
+            node --test infra/lambda/yellowstone/planner.test.js
+          fi
       - run: npm run test:content
       - name: Require a content release plan
         run: npm run check:content-release

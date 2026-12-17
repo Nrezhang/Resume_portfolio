@@ -1,0 +1,98 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const { handler, __testables } = require('../index');
+const { validPlan } = require('./plan');
+const example = require('./plan.example.json');
+
+function event(method, route, { token, body } = {}) {
+  return {
+    rawPath: '/api' + route,
+    requestContext: { http: { method } },
+    headers: token ? { authorization: 'Bearer ' + token } : {},
+    body: body === undefined ? undefined : JSON.stringify(body),
+  };
+}
+
+test('a trip session cannot edit the portfolio, and an old admin session cannot edit the trip', async (t) => {
+  __testables.resetAuthConfigForTests();
+  t.after(__testables.resetAuthConfigForTests);
+  const { dynamo, secrets, googleClient } = __testables.clients;
+  t.mock.method(secrets, 'send', async () => ({
+    SecretString: JSON.stringify({
+      googleClientId: 'test-client', allowedEmails: ['owner@example.com'], yellowstoneAllowedEmails: ['guest@example.com'],
+    }),
+  }));
+  t.mock.method(googleClient, 'verifyIdToken', async () => ({
+    getPayload: () => ({ email: 'guest@example.com', email_verified: true }),
+  }));
+  const sessions = new Map([[__testables.sessionKey('old-admin'), { expiresAt: { N: '9999999999' } }]]);
+  t.mock.method(dynamo, 'send', async (command) => {
+    const input = command.input;
+    if (command.constructor.name === 'PutItemCommand') {
+      sessions.set(input.Item.id.S, input.Item);
+      return {};
+    }
+    return { Item: sessions.get(input.Key.id.S) };
+  });
+
+  const login = await handler(event('POST', '/yellowstone/session', { body: { credential: 'verified credential' } }));
+  assert.equal(login.statusCode, 200);
+  const { token } = JSON.parse(login.body);
+  assert.equal(sessions.get(__testables.sessionKey(token)).scope.S, 'yellowstone');
+
+  const editorDenied = await handler(event('PUT', '/content', { token, body: {} }));
+  assert.equal(editorDenied.statusCode, 401);
+  const publicDenied = await handler(event('GET', '/yellowstone/plan'));
+  assert.equal(publicDenied.statusCode, 401);
+  const wrongScope = await handler(event('PUT', '/yellowstone/plan', { token: 'old-admin', body: { plan: example, revision: 0 } }));
+  assert.equal(wrongScope.statusCode, 401);
+});
+
+test('trip write checks the revision atomically and returns a conflict to the losing editor', async (t) => {
+  const { dynamo } = __testables.clients;
+  let item = { id: { S: 'yellowstone-plan' }, content: { S: JSON.stringify(example) }, revision: { N: '0' } };
+  t.mock.method(dynamo, 'send', async (command) => {
+    const input = command.input;
+    if (command.constructor.name === 'GetItemCommand') {
+      if (input.Key.id.S === 'yellowstone-plan') return { Item: item };
+      return { Item: { scope: { S: 'yellowstone' }, expiresAt: { N: '9999999999' } } };
+    }
+    assert.equal(input.ConditionExpression, '#revision = :revision');
+    assert.equal(input.Item.id.S, 'yellowstone-plan');
+    if (input.ExpressionAttributeValues[':revision'].N !== item.revision.N) {
+      throw Object.assign(new Error(), { name: 'ConditionalCheckFailedException' });
+    }
+    item = input.Item;
+    return {};
+  });
+  const first = structuredClone(example);
+  const second = structuredClone(example);
+  first.days[0].title = 'First edit';
+  second.days[0].title = 'Second edit';
+  const update = (plan) => handler(event('PUT', '/yellowstone/plan', { token: 'trip', body: { plan, revision: 0 } }));
+  const responses = await Promise.all([update(first), update(second)]);
+  assert.deepEqual(responses.map(({ statusCode }) => statusCode).sort(), [200, 409]);
+  const read = await handler(event('GET', '/yellowstone/plan', { token: 'trip' }));
+  assert.equal(read.headers['cache-control'], 'no-store');
+  assert.equal(JSON.parse(read.body).revision, 1);
+  assert.equal(JSON.parse(read.body).plan.days[0].title, JSON.parse(responses.find(({ statusCode }) => statusCode === 200).body).plan.days[0].title);
+});
+
+test('separate field edits merge, same field edits conflict, and even splits balance to the cent', async () => {
+  const { applyEdit, EditConflict, budgetTotals } = await import('./public/sync.mjs');
+  const before = example.days[0];
+  const latest = structuredClone(example);
+  latest.days[0].title = 'Latest title';
+  const edit = { group: 'day', date: before.date, before, after: { title: before.title, notes: 'New notes' } };
+  const merged = applyEdit(latest, edit);
+  assert.equal(merged.days[0].title, 'Latest title');
+  assert.equal(merged.days[0].notes, 'New notes');
+
+  edit.after.title = 'My title';
+  assert.throws(() => applyEdit(latest, edit), EditConflict);
+  assert.equal(applyEdit(latest, edit, true).days[0].title, 'My title');
+  assert.equal(budgetTotals([{ estimate: 101, actual: 101, payer: '0', split: 'even' }]).balance, 50);
+  assert.ok(validPlan(merged));
+  merged.bookings.push({ id: 'test', title: 'Booking', date: '', status: 'Confirmed', details: '', url: 'javascript:alert(1)' });
+  assert.equal(validPlan(merged), false);
+});
