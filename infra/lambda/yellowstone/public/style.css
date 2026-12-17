@@ -168,3 +168,95 @@ dialog::backdrop { background: #10261fc4; }
   .tabs button { padding-inline: .23rem; }
   .trip-tools summary { gap: .35rem; padding-inline: .35rem; }
 }
+
+/* The lodge windows share a snow cornice and a projecting timber sill. */
+:root {
+  --forest: #16543e;
+  --cranberry: #a52e37;
+  --snow-cap: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='216' height='19' viewBox='0 0 216 19'%3E%3Cpath fill='%239ebfd1' d='M0 0h216v9q-12 0-22 4t-27-1q-10-3-12 2t-8 1q-1-5-11-4t-18 2q-12 5-25-1T69 9q-11 1-19 5t-15 0Q22 7 0 9Z'/%3E%3Cpath fill='%23e0f2f9' d='M0 0h216v7q-14 0-23 4t-25-1q-12-4-15 2t-6 0q-2-5-13-3t-16 2q-13 4-25-1T69 7q-12 0-20 5t-16 0Q20 5 0 7Z'/%3E%3Cpath fill='%23fff' d='M0 0h216v4q-15 0-25 4t-24-1q-14-4-20 1t-18 0q-10-2-19 2T88 6q-14-5-25-1T44 9q-5 3-14-2T0 4Z'/%3E%3C/svg%3E");
+  --holly: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 36'%3E%3Cpath fill='%23237547' stroke='%230f4c35' d='M30 24Q11 28 2 14q7 2 7-4l7 3 1-7q12 3 13 18Zm2-1Q35 3 53 2q-4 5 1 8l-8 3 4 4q-8 9-18 6Z'/%3E%3Cpath stroke='%23a3c588' fill='none' d='m7 15 23 9L51 6'/%3E%3Cg fill='%23cc3540' stroke='%238d2939'%3E%3Ccircle cx='26' cy='24' r='5'/%3E%3Ccircle cx='36' cy='23' r='5'/%3E%3Ccircle cx='32' cy='30' r='5'/%3E%3C/g%3E%3Cpath fill='%23fff3da' d='M24 21h2v2h-2zm10-1h2v2h-2zm-4 7h2v2h-2z'/%3E%3C/svg%3E");
+  --timber: repeating-linear-gradient(1deg, transparent 0 4px, #8b482b40 5px, transparent 6px 9px), linear-gradient(#ebbc7a, #b87642 46%, #975938 70%, #774529);
+  background: #dcecf3;
+}
+body {
+  min-height: 100vh;
+  background: radial-gradient(ellipse at 13px 18px, #fffc 0 1.5px, transparent 2.5px) 0 0/79px 83px,
+    radial-gradient(circle at 31px 8px, #fffc 0 1px, transparent 2px) 0 0/53px 61px,
+    linear-gradient(#bad7ea, #eaf3f5 75%);
+}
+.top { background: #103e37; border-bottom: 3px solid #dbb26d; }
+.brand-symbol { background: #a33338; color: #fff3cd; border: 2px solid #eccc86; box-shadow: 0 1px 0 #092d26; }
+.intro, .gate {
+  isolation: isolate; position: relative; overflow: hidden;
+  color: #fff8e7; background: #173f4b; border: 2px solid #31534f;
+  border-bottom: 5px solid #98623c; border-radius: 13px 13px 8px 8px;
+  padding: 1.2rem clamp(.85rem, 2.6vw, 2.4rem) .85rem; margin: .7rem 0 .45rem;
+  box-shadow: inset 0 1px white, 0 2px 3px #354f5730;
+}
+.intro::before, .gate::before {
+  content: ''; position: absolute; z-index: -1; inset: 0; pointer-events: none;
+  left: auto; width: min(68%, 48rem);
+  background: linear-gradient(90deg,#173f4b, #173f4ba6 17%, transparent 46%),
+    url('/yellowstone/lodge.jpg') right 57%/cover no-repeat;
+}
+.intro::after, .gate::after, .agenda::before, .map-card::before, .card::before, #editor::before {
+  content: ''; position: absolute; z-index: 1; pointer-events: none; top: 0; left: 0; right: 0; height: 18px;
+  background: var(--snow-cap) left top/216px 19px repeat-x;
+}
+.intro h1, .gate h1 { color: #fff8e7; font-weight: 700; text-shadow: 0 2px 1px #122f3c; }
+.intro .trip-dates, .gate p { color: #f2ecda; }
+.gate { max-width: 62rem; margin: 2rem auto; padding-block: 2rem; }
+.nav-bar { border-bottom-color: #a3bfc6; }
+.tabs [aria-pressed="true"] { background: #fffcf4; border-radius: .4rem .4rem 0 0; }
+.dates button { background-color: #fffdf5; border-color: #aabbb8; }
+.dates button[aria-pressed="true"] {
+  background: linear-gradient(#bd4749, #942e34); border-color: #782b32;
+  box-shadow: inset 0 2px #f1b7a4, inset 0 -2px #742832;
+}
+.agenda, .map-card, .card, #editor {
+  position: relative; border: 4px solid #397158; border-top-color: #f7fdff; border-bottom: 0;
+  border-radius: 13px; background-color: #fffdf5;
+  box-shadow: 0 0 0 1px #688f91, 0 3px 0 #79583e, 0 5px 7px #26495222;
+}
+.agenda, .card { padding-top: 1.4rem; padding-bottom: 1.3rem; overflow: hidden; }
+.agenda::after, .map-card::after, .card::after, #editor::after {
+  content: ''; position: absolute; pointer-events: none; bottom: 0; left: 0; right: 0;
+  border-top: 2px solid #fbffff; height: 14px; background: var(--snow-cap) left top/168px 11px repeat-x, var(--timber); box-shadow: 0 -2px 0 #bad4e0;
+}
+.map-card { position: sticky; padding-bottom: 15px; }
+.map-top {
+  padding-top: 1.13rem; padding-bottom: .5rem; color: #fff6dc;
+  background: var(--holly) right 35% top 2px/49px 30px no-repeat,
+    repeating-linear-gradient(178deg, transparent 0 7px,#ffffff06 8px, transparent 10px 16px), #17533e;
+}
+.map-top h2 { font-weight: 700; }
+.map-top .quiet, .list-head button {
+  background: linear-gradient(#ffe2a3, #edbf70); color: #4b321c; border-color: #94633d;
+  box-shadow: inset 0 1px #fff4c9, inset 0 -2px #d3a15f;
+}
+.map-top .quiet:hover, .list-head button:hover { background: #ffe9b9; }
+.route { padding-top: .45rem; }
+.winter { background: #f6eedc; }
+.day-head, .section-head { border-bottom: 2px solid #c69f62; padding-bottom: .35rem; }
+.notes { border-left-color: #a73b40; background: #f5efe1; }
+.date-holiday { box-shadow: inset 0 1px #fff8; }
+#editor { position: fixed; padding-top: 1.6rem; padding-bottom: 1.6rem; }
+.top::after {
+  content: ''; display: block; height: 4px;
+  background: repeating-linear-gradient(115deg, #fff8e5 0 10px, #c03a40 10px 18px, #f2d2c2 18px 20px);
+}
+@media (max-width: 850px) { .map-card { position: relative; top: auto; } }
+@media (max-width: 480px) {
+  .intro { padding: .98rem .75rem .65rem; }
+  .intro::before, .gate::before { width: 100%; background-image: linear-gradient(90deg, #123843f2, #123843b8 65%, #12384342), url('/yellowstone/lodge.jpg'); background-position: center, 72% 57%; }
+  .intro h1 { font-size: 1.94rem; }
+  .map-top { background-position: right 41% top 2px, center, center; }
+}
+@media (max-width: 350px) {
+  .intro { margin-top: .35rem; padding: .9rem .55rem .35rem; }
+  .intro h1 { font-size: 1.55rem; }
+  .map-top { padding: .9rem .55rem .34rem; }
+  .map-top h2 { font-size: 1.32rem; white-space: nowrap; }
+  .map-top .quiet { font-size: .8rem; padding: .34rem .42rem; }
+  .route { padding: .32rem .55rem .4rem; }
+}

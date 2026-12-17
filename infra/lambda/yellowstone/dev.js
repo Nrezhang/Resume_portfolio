@@ -12,6 +12,7 @@ let state = existsSync(savePath) ? JSON.parse(readFileSync(savePath, 'utf8')) : 
 const files = {
   '/yellowstone': ['index.html', 'text/html'],
   '/yellowstone/app.js': ['app.js', 'text/javascript'],
+  '/yellowstone/lodge.jpg': ['lodge.jpg', 'image/jpeg'],
   '/yellowstone/style.css': ['style.css', 'text/css'],
   '/yellowstone/sync.mjs': ['sync.mjs', 'text/javascript'],
   '/yellowstone/routes.json': ['routes.json', 'application/json'],
@@ -32,7 +33,7 @@ createServer(async (request, response) => {
   }
   if (request.method === 'GET' && Object.hasOwn(files, pathname)) {
     const [file, type] = files[pathname];
-    response.writeHead(200, { 'content-type': type + '; charset=utf-8', 'cache-control': 'no-store' });
+    response.writeHead(200, { 'content-type': type.startsWith('image/') ? type : type + '; charset=utf-8', 'cache-control': 'no-store' });
     return response.end(readFileSync(resolve(__dirname, 'public', file)));
   }
   if (pathname === '/api/yellowstone' && request.method === 'GET') {
