@@ -297,6 +297,8 @@ body {
 }
 
 @media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
+  .route > div { display: contents; }
+  .route strong { flex-basis: 100%; }
   #editor {
     inset: auto 0 0;
     margin: 0 auto;
