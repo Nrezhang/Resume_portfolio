@@ -32,6 +32,7 @@ let preview = false;
 let tab = 'itinerary';
 let dayIndex = 0;
 let wholeTrip = false;
+let bookingFilter = 'All';
 let refreshing = false;
 let edit;
 let pendingConflict;
@@ -39,6 +40,7 @@ let saving = false;
 let googleScript;
 let map;
 let mapLayers;
+const pinMarkers = new Map();
 let routes = {};
 let routeRequest;
 let fitPending = true;
@@ -96,7 +98,7 @@ async function request(path = '', options = {}) {
 }
 
 function setSync(label, state = '') {
-  $('sync').textContent = label;
+  if ($('sync').textContent !== label) $('sync').textContent = label;
   $('sync').dataset.state = state;
 }
 
@@ -108,6 +110,7 @@ function resetSession() {
   $('edit-fields').replaceChildren();
   for (const id of ['dates', 'agenda', 'route', 'bookings', 'budget', 'trip-dates']) $(id).replaceChildren();
   mapLayers?.clearLayers();
+  pinMarkers.clear();
   edit = undefined;
   pendingConflict = null;
   $('workspace').hidden = true;
@@ -247,10 +250,18 @@ function renderItinerary(fit) {
       $('dates').children[index].focus();
     }, '');
     select.setAttribute('aria-pressed', String(index === dayIndex));
-    select.append(
-      el('span', 'date-label', dateText(value.date, { weekday: 'short', month: 'short', day: 'numeric' })),
-      el('span', 'date-title', value.title),
-    );
+    const dateTop = el('span', 'date-top');
+    const formattedDate = dateText(value.date, { weekday: 'short', month: 'short', day: 'numeric' });
+    dateTop.append(el('span', 'date-label', formattedDate));
+    const holiday = { '12-31': ['NYE', 'New Year’s Eve'], '01-01': ['NYD', 'New Year’s Day'] }[value.date.slice(5)];
+    if (holiday) {
+      const chip = el('span', 'date-holiday', holiday[0]);
+      dateTop.append(chip);
+      select.classList.add('holiday-date');
+      select.dataset.holiday = holiday[0];
+    }
+    select.setAttribute('aria-label', [formattedDate, holiday?.[1], value.title].filter(Boolean).join(', '));
+    select.append(dateTop, el('span', 'date-title', value.title));
     return select;
   });
   $('dates').replaceChildren(...dateButtons);
@@ -265,8 +276,14 @@ function renderItinerary(fit) {
     const detail = el('div');
     const [hour, minute] = activity.time.split(':');
     const time = activity.time ? (Number(hour) % 12 || 12) + ':' + minute + (Number(hour) < 12 ? ' AM' : ' PM') : 'Any time';
-    detail.append(el('h3', '', activity.title), badge(activity.status));
-    if (activity.place) detail.append(el('p', 'details', places[activity.place]?.[0] || activity.place));
+    const identity = el('div', 'activity-name');
+    identity.append(el('h3', '', activity.title), badge(activity.status));
+    detail.append(identity);
+    if (activity.place && Object.hasOwn(places, activity.place)) {
+      const location = button(places[activity.place][0], () => focusPin(activity.place), 'location-link');
+      location.setAttribute('aria-label', 'Show ' + places[activity.place][0] + ' on map');
+      detail.append(location);
+    } else if (activity.place) detail.append(el('p', 'details', activity.place));
     if (activity.notes) detail.append(el('p', '', activity.notes));
     row.append(el('span', 'time', time), detail, button('Edit', () => openEditor('activities', activity, day.date)));
     list.append(row);
@@ -285,10 +302,25 @@ function renderBookings() {
   const section = el('div', 'card');
   const header = el('div', 'section-head');
   const lead = el('div');
-  lead.append(el('h2', '', 'Bookings'), el('p', 'helper', bookings.filter(({ status }) => status === 'Confirmed').length + ' confirmed · ' + bookings.filter(({ status }) => status === 'To book').length + ' to book'));
+  lead.append(el('h2', '', 'Bookings'));
   header.append(lead, button('Add booking', () => openEditor('bookings'), ''));
+  const filters = el('div', 'booking-filters');
+  filters.setAttribute('role', 'group');
+  filters.setAttribute('aria-label', 'Filter bookings');
+  for (const status of ['All', 'To book', 'Confirmed', 'Optional']) {
+    const count = status === 'All' ? bookings.length : bookings.filter((booking) => booking.status === status).length;
+    const filter = button('', () => {
+      bookingFilter = status;
+      renderBookings();
+      [...$('bookings').querySelectorAll('[data-booking-filter]')].find((item) => item.dataset.bookingFilter === status)?.focus();
+    }, 'quiet');
+    filter.append(el('span', '', status), el('span', 'filter-count', String(count)));
+    filter.dataset.bookingFilter = status;
+    filter.setAttribute('aria-pressed', String(bookingFilter === status));
+    filters.append(filter);
+  }
   const list = el('ul', 'list');
-  for (const booking of bookings) {
+  for (const booking of bookings.filter(({ status }) => bookingFilter === 'All' || bookingFilter === status)) {
     const row = el('li', 'row booking');
     const detail = el('div');
     detail.append(el('h3', '', booking.title), badge(booking.status));
@@ -298,8 +330,8 @@ function renderBookings() {
     row.append(detail, button('Edit', () => openEditor('bookings', booking)));
     list.append(row);
   }
-  if (!list.children.length) list.append(el('li', 'helper', 'No bookings yet.'));
-  section.append(header, list);
+  if (!list.children.length) list.append(el('li', 'helper', 'No bookings in this view.'));
+  section.append(header, filters, list);
   $('bookings').replaceChildren(section);
 }
 
@@ -346,6 +378,14 @@ function renderBudget() {
   $('budget').replaceChildren(section);
 }
 
+function focusPin(place) {
+  const marker = pinMarkers.get(place);
+  if (!marker) return;
+  if (window.matchMedia('(max-width: 850px)').matches) $('map-title').scrollIntoView({ block: 'start' });
+  map.panTo(marker.getLatLng(), { animate: false });
+  marker.openPopup();
+}
+
 function updateMap(fit) {
   const segment = segments[dayIndex];
   const day = trip.plan.days[dayIndex];
@@ -390,6 +430,7 @@ function updateMap(fit) {
   }
   const pins = new Set(wholeTrip ? Object.keys(places) : day.activities.map(({ place }) => place));
   mapLayers.clearLayers();
+  pinMarkers.clear();
   for (const [id, , , from, to] of currentSegments) {
     pins.add(from);
     pins.add(to);
@@ -412,7 +453,8 @@ function updateMap(fit) {
       content.append(link('Open location', 'https://www.google.com/maps/search/?' + params));
     }
     const icon = L.divIcon({ className: 'location-pin', iconSize: [22, 22], html: '<span></span>' });
-    L.marker([latitude, longitude], { icon, title: name, alt: name }).bindPopup(content).addTo(mapLayers);
+    const marker = L.marker([latitude, longitude], { icon, title: name, alt: name }).bindPopup(content).addTo(mapLayers);
+    pinMarkers.set(id, marker);
   }
   fitPending ||= fit;
   if (fitPending) {
@@ -573,9 +615,18 @@ $('remove-item').addEventListener('click', () => {
 $('apply-conflict').addEventListener('click', () => pendingConflict && save(pendingConflict, true));
 $('close-editor').addEventListener('click', () => $('editor').close());
 $('editor').addEventListener('cancel', (event) => { if (saving) event.preventDefault(); });
-$('refresh').addEventListener('click', () => refresh());
+$('trip-tools').addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || !$('trip-tools').open) return;
+  $('trip-tools').open = false;
+  $('trip-tools').querySelector('summary').focus();
+});
+document.addEventListener('pointerdown', (event) => {
+  if (!$('trip-tools').contains(event.target)) $('trip-tools').open = false;
+});
+$('refresh').addEventListener('click', () => { $('trip-tools').open = false; refresh(); });
 $('export').addEventListener('click', () => {
   if (!trip) return;
+  $('trip-tools').open = false;
   const data = new Blob([JSON.stringify(trip.plan, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(data);
   const download = el('a');

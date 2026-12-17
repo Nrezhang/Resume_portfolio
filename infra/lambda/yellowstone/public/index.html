@@ -13,7 +13,7 @@
 <body>
   <header class="top">
     <div class="shell top-inner">
-      <a class="wordmark" href="/yellowstone"><span class="brand-symbol" aria-hidden="true">✳</span>Winter in Montana</a>
+      <a class="wordmark" href="/yellowstone"><span class="brand-symbol" aria-hidden="true">❄</span>Winter in Montana</a>
       <div class="session">
         <span class="sync" id="sync" role="status" hidden></span>
         <button type="button" id="sign-out" class="quiet" hidden>Sign out</button>
@@ -31,39 +31,41 @@
     </section>
     <section id="workspace" hidden aria-labelledby="title">
       <div class="intro">
-        <div>
-          <p class="eyebrow">Yellowstone / Bozeman / Big Sky</p>
-          <h1 id="title">Yellowstone in winter</h1>
-          <p class="trip-dates" id="trip-dates"></p>
-        </div>
-        <div class="intro-actions">
-          <button class="quiet" id="export" type="button">Export JSON</button>
-          <button class="quiet" id="refresh" type="button">Refresh plan</button>
-        </div>
+        <h1 id="title">Yellowstone in winter</h1>
+        <p class="trip-dates" id="trip-dates"></p>
       </div>
-      <nav class="tabs" aria-label="Planner sections">
-        <button type="button" aria-pressed="true" data-tab="itinerary">Itinerary &amp; map</button>
-        <button type="button" aria-pressed="false" data-tab="bookings">Bookings</button>
-        <button type="button" aria-pressed="false" data-tab="budget">Budget</button>
-      </nav>
+      <div class="nav-bar">
+        <nav class="tabs" aria-label="Planner sections">
+          <button type="button" aria-pressed="true" data-tab="itinerary">Itinerary</button>
+          <button type="button" aria-pressed="false" data-tab="bookings">Bookings</button>
+          <button type="button" aria-pressed="false" data-tab="budget">Budget</button>
+        </nav>
+        <details class="trip-tools" id="trip-tools">
+          <summary>Trip tools</summary>
+          <div>
+            <button class="quiet" id="refresh" type="button">Refresh plan</button>
+            <button class="quiet" id="export" type="button">Export JSON</button>
+          </div>
+        </details>
+      </div>
       <section id="itinerary">
         <div id="dates" class="dates" aria-label="Trip dates"></div>
         <div class="planning-grid">
-          <section id="agenda" class="agenda" aria-label="Daily plan"></section>
           <section class="map-card" aria-labelledby="map-title">
-            <div class="map-top"><div><p class="eyebrow">Trip map</p><h2 id="map-title">On the road</h2></div>
+            <div class="map-top"><h2 id="map-title">Route map</h2>
               <button type="button" class="quiet" id="map-toggle" aria-pressed="false">Show whole trip</button></div>
-            <div id="map" aria-label="Interactive OpenStreetMap trip map"></div>
             <div id="route" class="route"></div>
-            <aside class="winter">Allow extra time for winter roads. Old Faithful requires authorized winter transportation. <a target="_blank" rel="noopener noreferrer" href="https://www.nps.gov/yell/planyourvisit/parkroads.htm">NPS road conditions</a></aside>
+            <div id="map" aria-label="Interactive OpenStreetMap trip map"></div>
+            <aside class="winter"><span aria-hidden="true">❄</span> Allow extra time on winter roads. Old Faithful requires authorized winter transport. <a target="_blank" rel="noopener noreferrer" href="https://www.nps.gov/yell/planyourvisit/parkroads.htm">NPS road conditions</a></aside>
           </section>
+          <section id="agenda" class="agenda" aria-label="Daily plan"></section>
         </div>
       </section>
       <section id="bookings" hidden aria-label="Bookings"></section>
       <section id="budget" hidden aria-label="Budget"></section>
     </section>
   </main>
-  <dialog id="editor">
+  <dialog id="editor" aria-labelledby="edit-title">
     <form id="edit-form">
       <header class="dialog-top">
         <h2 id="edit-title"></h2>
