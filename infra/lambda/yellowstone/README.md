@@ -16,7 +16,7 @@ Open [the local preview](http://127.0.0.1:3117/yellowstone). The preview binds o
 
 The hosted version stores one versioned, private DynamoDB item. The page checks for updates every three seconds while visible and on returning to the tab. Changes to different fields merge automatically. When both travelers change the same field, the editor asks before replacing the latest value. A conditional DynamoDB write protects against saves arriving at the same time. If your network drops, the planner reports that the edit has not saved.
 
-The map uses Leaflet and OpenStreetMap tiles. The stored route lines come from OSRM over OpenStreetMap data, with the Old Faithful segment marked separately as an approximate guided oversnow route. Driving estimates are planning figures and do not reflect live closures, weather or holiday hours. Airbnb pins use the downtown area. The exact address is in the private booking record.
+The map uses Leaflet and OpenStreetMap tiles. The stored route lines come from OSRM over OpenStreetMap data, with the Old Faithful segment marked separately as an approximate guided oversnow route. Driving estimates are planning figures and do not reflect live closures, weather or holiday hours. Exact accommodation and restaurant pins can be stored in the private trip record.
 
 ## Release and removal
 

@@ -5,7 +5,7 @@ const sessionKey = 'yellowstone-planner-session';
 const $ = (id) => document.getElementById(id);
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const dateText = (date, format) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...format }).format(new Date(date + 'T00:00:00Z'));
-const places = {
+const publicPlaces = {
   airport: ['Bozeman Airport', 45.7773, -111.1604],
   west: ['West Yellowstone', 44.662, -111.104],
   bozeman: ['Downtown Bozeman', 45.6786, -111.0475],
@@ -18,6 +18,7 @@ const places = {
   hotsprings: ['Bozeman Hot Springs', 45.6592, -111.1862],
   museum: ['Museum of the Rockies', 45.6582, -111.0458],
 };
+let places = publicPlaces;
 const segments = [
   ['arrival', 'Bozeman Airport to West Yellowstone', '91 mi · about 1h 45m', 'airport', 'west'],
   ['snow', 'West Entrance to Old Faithful', 'Guided oversnow route · approximate', 'west', 'faithful'],
@@ -107,6 +108,7 @@ function setSync(label, state = '') {
 function resetSession() {
   token = '';
   trip = undefined;
+  places = publicPlaces;
   sessionStorage.removeItem(sessionKey);
   $('editor').close();
   $('edit-fields').replaceChildren();
@@ -172,6 +174,10 @@ async function showSignIn(config) {
 
 function accept(current, fit = false) {
   if (trip && current.revision <= trip.revision) return;
+  places = { ...publicPlaces };
+  for (const point of current.plan.mapPlaces || []) {
+    places['trip-' + point.id] = [point.name, point.latitude, point.longitude, point.address];
+  }
   trip = current;
   render(fit);
 }
@@ -287,7 +293,17 @@ function renderItinerary(fit) {
       location.setAttribute('aria-label', 'Show ' + places[activity.place][0] + ' on map');
       detail.append(location);
     } else if (activity.place) detail.append(el('p', 'details', activity.place));
-    if (activity.notes) detail.append(el('p', '', activity.notes));
+    if (activity.notes) {
+      const notes = el('p');
+      // Activity notes can include named HTTPS links; other text stays plain.
+      let offset = 0;
+      for (const match of activity.notes.matchAll(/\[([^\]\n]+)\]\((https:\/\/[^\s()]+)\)/g)) {
+        notes.append(activity.notes.slice(offset, match.index), link(match[1], match[2]));
+        offset = match.index + match[0].length;
+      }
+      notes.append(activity.notes.slice(offset));
+      detail.append(notes);
+    }
     row.append(el('span', 'time', time), detail, button('Edit', () => openEditor('activities', activity, day.date)));
     list.append(row);
   }
@@ -497,9 +513,11 @@ function updateMap(fit) {
   overview.append(el('strong', '', title), el('small', '', label));
   const details = [overview];
   if (!wholeTrip && segment) {
+    const stay = day.stayPlace || trip.plan.days[dayIndex - 1]?.stayPlace;
+    const endpoint = id => id === 'bozeman' && Object.hasOwn(places, stay) ? stay : id;
     details.push(segment[0] === 'snow'
       ? link('Winter access', 'https://www.nps.gov/thingstodo/ride-a-snowmobile-or-snowcoach-in-yellowstone.htm')
-      : link('Driving directions', mapsLink(segment[3], segment[4])));
+      : link('Driving directions', mapsLink(endpoint(segment[3]), endpoint(segment[4]))));
   }
   $('route').replaceChildren(...details);
 
@@ -528,6 +546,7 @@ function updateMap(fit) {
     });
   }
   const pins = new Set(wholeTrip ? Object.keys(places) : day.activities.map(({ place }) => place));
+  if (day.stayPlace) pins.add(day.stayPlace);
   mapLayers.clearLayers();
   pinMarkers.clear();
   for (const [id, , , from, to] of currentSegments) {
@@ -542,9 +561,10 @@ function updateMap(fit) {
   if (![...pins].some((id) => places[id])) pins.add('bozeman');
   for (const id of pins) {
     if (!Object.hasOwn(places, id)) continue;
-    const [name, latitude, longitude] = places[id];
+    const [name, latitude, longitude, address] = places[id];
     const content = el('div');
     content.append(el('strong', '', name));
+    if (address) content.append(el('p', '', address));
     const dayActivities = day.activities.filter(({ place }) => id === place);
     for (const { title } of dayActivities) content.append(el('p', '', title));
     if (!['faithful', 'canyon'].includes(id)) {
