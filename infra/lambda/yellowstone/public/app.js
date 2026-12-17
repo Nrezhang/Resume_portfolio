@@ -309,7 +309,15 @@ function renderItinerary(fit) {
   }
   if (!list.children.length) list.append(el('li', 'helper', 'No activities yet.'));
   const items = [heading];
-  if (day.stay) items.push(el('p', 'stay', 'Stay · ' + day.stay));
+  if (day.stayPlace && Object.hasOwn(places, day.stayPlace)) {
+    const [name, , , address] = places[day.stayPlace];
+    const stay = el('div', 'stay');
+    const show = button(name, () => focusPin(day.stayPlace), 'location-link');
+    show.setAttribute('aria-label', 'Show overnight stay on map: ' + name);
+    stay.append('Stay · ', show);
+    if (address) stay.append(el('p', 'details', address));
+    items.push(stay);
+  } else if (day.stay) items.push(el('p', 'stay', 'Stay · ' + day.stay));
   if (day.notes) items.push(el('p', 'notes', day.notes));
   items.push(actions, list);
   $('agenda').replaceChildren(...items);
@@ -497,7 +505,8 @@ function focusPin(place) {
   const marker = pinMarkers.get(place);
   if (!marker) return;
   if (window.matchMedia('(max-width: 850px)').matches) $('map-title').scrollIntoView({ block: 'start' });
-  map.panTo(marker.getLatLng(), { animate: false });
+  const zoom = place === trip.plan.days[dayIndex].stayPlace ? Math.max(map.getZoom(), 16) : map.getZoom();
+  map.setView(marker.getLatLng(), zoom, { animate: false });
   marker.openPopup();
 }
 
@@ -573,12 +582,21 @@ function updateMap(fit) {
     }
     const icon = L.divIcon({ className: 'location-pin', iconSize: [22, 22], html: '<span></span>' });
     const marker = L.marker([latitude, longitude], { icon, title: name, alt: name }).bindPopup(content).addTo(mapLayers);
+    if (id === day.stayPlace) {
+      marker.setZIndexOffset(1000);
+      marker.bindTooltip(el('span', '', name), {
+        permanent: true, direction: 'top', offset: [0, -12], className: 'stay-pin-label',
+      });
+    }
     pinMarkers.set(id, marker);
   }
   fitPending ||= fit;
   if (fitPending) {
     map.invalidateSize();
-    if (mapLayers.getBounds().isValid()) map.fitBounds(mapLayers.getBounds(), { padding: [25, 25], maxZoom: 12 });
+    if (mapLayers.getBounds().isValid()) {
+      const padding = day.stayPlace ? [64, 44] : [25, 25];
+      map.fitBounds(mapLayers.getBounds(), { padding, maxZoom: 12, animate: false });
+    }
     fitPending = false;
   }
 }
