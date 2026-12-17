@@ -1,0 +1,13 @@
+{
+  "travelers": ["Traveler 1", "Traveler 2"],
+  "days": [
+    {"date":"2030-01-01","title":"Arrival","stay":"","notes":"","activities":[]},
+    {"date":"2030-01-02","title":"Park day","stay":"","notes":"","activities":[]},
+    {"date":"2030-01-03","title":"Transfer day","stay":"","notes":"","activities":[]},
+    {"date":"2030-01-04","title":"Around town","stay":"","notes":"","activities":[]},
+    {"date":"2030-01-05","title":"Mountain day","stay":"","notes":"","activities":[]},
+    {"date":"2030-01-06","title":"Departure","stay":"","notes":"","activities":[]}
+  ],
+  "bookings": [],
+  "expenses": []
+}

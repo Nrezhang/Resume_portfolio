@@ -1,9 +1,29 @@
-# Yellowstone
+# Yellowstone trip planner
 
-The page uses the portfolio's existing S3 bucket and CloudFront distribution. Its public sign-in screen is unlisted and asks search engines to skip it. The API verifies the Google ID token before returning page content. Portfolio Studio editors can sign in, and people in the `yellowstoneAllowedEmails` array in the AWS admin auth secret can view Yellowstone. That guest list does not grant editor access.
+[Production](https://www.henryszhang.dev/yellowstone) uses the portfolio's CloudFront distribution and Lambda API. Google sign-in admits Portfolio Studio editors and the separate `yellowstoneAllowedEmails` list in the existing AWS auth secret. A Yellowstone session can read and edit the trip but cannot edit the portfolio.
 
-Edit `index.html` for the public sign-in screen. After the API is deployed, run `bash infra/lambda/yellowstone/site.sh publish` from the repository root to publish the example at [www.henryszhang.dev/yellowstone](https://www.henryszhang.dev/yellowstone). For private content, keep a copy of `content.example.json` outside this public repository, edit its `message`, and pass the file path after `publish`. The script stores that content in a separate DynamoDB item.
+## Preview locally
 
-Run `bash infra/lambda/yellowstone/site.sh remove` to remove the content item and take the sign-in page offline. Delete this folder and deploy the API again to remove the unused endpoint. Both script commands invalidate only the three Yellowstone URLs. S3 retains older versions of the sign-in screen under the bucket's versioning policy.
+Run this from the repository root, passing your private trip JSON file or the safe example:
 
-The portfolio's production sync needs to exclude `yellowstone` and `yellowstone/*` so its `--delete` flag leaves these objects alone. Keep the exclusion until you take the page offline. After cleanup, you can remove it from the deploy workflow.
+```sh
+node infra/lambda/yellowstone/dev.js infra/lambda/yellowstone/plan.example.json 3117
+```
+
+Open [the local preview](http://127.0.0.1:3117/yellowstone). The preview binds only to loopback, skips Google sign-in and persists edits in a `.local-state` file next to the seed. Keep the real seed and its local state outside this public repository. The plan found in the user-facing preview was seeded from the supplied itinerary.
+
+## Shared edits
+
+The hosted version stores one versioned, private DynamoDB item. The page checks for updates every three seconds while visible and on returning to the tab. Changes to different fields merge automatically. When both travelers change the same field, the editor asks before replacing the latest value. A conditional DynamoDB write protects against saves arriving at the same time. If your network drops, the planner reports that the edit has not saved.
+
+The map uses Leaflet and OpenStreetMap tiles. The stored route lines come from OSRM over OpenStreetMap data, with the Old Faithful segment marked separately as an approximate guided oversnow route. Driving estimates are planning figures and do not reflect live closures, weather or holiday hours. Airbnb pins use the downtown area. The exact address is in the private booking record.
+
+## Release and removal
+
+The portfolio's production workflow packages the Lambda handler and uploads only the files in `public/` for Yellowstone. It does not read, replace or export the live itinerary. The private trip is initialized once with:
+
+```sh
+bash infra/lambda/yellowstone/site.sh seed /path/to/private-trip.json
+```
+
+If the trip already exists, seeding leaves its contents and revision intact. To take the planner offline, export the trip first if you want to keep a copy. Run `bash infra/lambda/yellowstone/site.sh remove` to delete the Yellowstone records and public files. Remove this folder before the next portfolio release so that CI does not republish the sign-in page.

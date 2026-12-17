@@ -19,6 +19,7 @@ let cachedAuthConfig;
 let authConfigExpiresAt = 0;
 const googleClient = new OAuth2Client();
 const yellowstoneEnabled = existsSync(`${__dirname}/yellowstone`);
+const yellowstonePlan = yellowstoneEnabled && require('./yellowstone/plan');
 
 function response(statusCode, body, extraHeaders = {}) {
   return {
@@ -47,7 +48,7 @@ function sessionKey(token) {
   return `session#${crypto.createHash('sha256').update(token).digest('hex')}`;
 }
 
-async function isAuthenticated(event) {
+async function isAuthenticated(event, scope = 'portfolio') {
   const token = bearerToken(event);
   if (!token) return false;
   const result = await dynamo.send(new GetItemCommand({
@@ -55,7 +56,22 @@ async function isAuthenticated(event) {
     Key: { id: { S: sessionKey(token) } },
     ConsistentRead: true,
   }));
-  return Number(result.Item?.expiresAt?.N || 0) > Math.floor(Date.now() / 1000);
+  const sessionScope = result.Item?.scope?.S || 'portfolio';
+  return sessionScope === scope && Number(result.Item?.expiresAt?.N || 0) > Math.floor(Date.now() / 1000);
+}
+
+async function createSession(email, scope) {
+  const token = crypto.randomBytes(32).toString('hex');
+  await dynamo.send(new PutItemCommand({
+    TableName: process.env.CONTENT_TABLE,
+    Item: {
+      id: { S: sessionKey(token) },
+      email: { S: email },
+      scope: { S: scope },
+      expiresAt: { N: String(Math.floor((Date.now() + SESSION_TTL_MS) / 1000)) },
+    },
+  }));
+  return { token, expiresIn: SESSION_TTL_MS };
 }
 
 function validateContent(content) {
@@ -154,21 +170,56 @@ exports.handler = async (event) => {
       }
     }
 
+    if (yellowstonePlan && method === 'POST' && route === '/yellowstone/session') {
+      const identity = await googleIdentity(parseBody(event).credential);
+      if (!identity?.allowed && !identity?.yellowstoneGuest) {
+        return response(401, { message: 'Sign in with an approved Google account.' });
+      }
+      return response(200, await createSession(identity.email, 'yellowstone'));
+    }
+
+    if (yellowstonePlan && route === '/yellowstone/plan' && ['GET', 'PUT'].includes(method)) {
+      if (!await isAuthenticated(event, 'yellowstone')) return response(401, { message: 'Please sign in again.' });
+      const table = process.env.CONTENT_TABLE;
+      const key = { id: { S: yellowstonePlan.recordId } };
+      if (method === 'GET') {
+        const result = await dynamo.send(new GetItemCommand({ TableName: table, Key: key, ConsistentRead: true }));
+        if (!result.Item) return response(404, { message: 'The shared trip has not been set up yet.' });
+        return response(200, {
+          plan: JSON.parse(result.Item.content.S),
+          revision: Number(result.Item.revision.N),
+        });
+      }
+      let update;
+      try { update = parseBody(event); }
+      catch { return response(400, { message: 'The trip update is not valid JSON.' }); }
+      if (!update || !yellowstonePlan.validUpdate(update)) {
+        return response(400, { message: 'Some trip fields are invalid or the plan is too large.' });
+      }
+      try {
+        await dynamo.send(new PutItemCommand({
+          TableName: table,
+          Item: {
+            ...key,
+            content: { S: JSON.stringify(update.plan) },
+            revision: { N: String(update.revision + 1) },
+          },
+          ConditionExpression: '#revision = :revision',
+          ExpressionAttributeNames: { '#revision': 'revision' },
+          ExpressionAttributeValues: { ':revision': { N: String(update.revision) } },
+        }));
+      } catch (error) {
+        if (error.name !== 'ConditionalCheckFailedException') throw error;
+        return response(409, { message: 'The trip changed on another device. Reload it before saving again.' });
+      }
+      return response(200, { plan: update.plan, revision: update.revision + 1 });
+    }
+
     if (method === 'POST' && route === '/auth/google') {
       const identity = await googleIdentity(parseBody(event).credential);
       if (!identity) return response(401, { message: 'Google could not verify this sign-in.' });
       if (!identity.allowed) return response(403, { message: 'This Google account is not allowed to edit the portfolio.' });
-      const now = Date.now();
-      const token = crypto.randomBytes(32).toString('hex');
-      await dynamo.send(new PutItemCommand({
-        TableName: process.env.CONTENT_TABLE,
-        Item: {
-          id: { S: sessionKey(token) },
-          email: { S: identity.email },
-          expiresAt: { N: String(Math.floor((now + SESSION_TTL_MS) / 1000)) },
-        },
-      }));
-      return response(200, { token, expiresIn: SESSION_TTL_MS });
+      return response(200, await createSession(identity.email, 'portfolio'));
     }
 
     if (method === 'GET' && route === '/auth/session') {
