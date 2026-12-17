@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
   <meta name="robots" content="noindex, nofollow">
   <title>Yellowstone · Winter trip planner</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
@@ -49,7 +49,10 @@
         </details>
       </div>
       <section id="itinerary">
-        <div id="dates" class="dates" aria-label="Trip dates"></div>
+        <div class="day-navigation">
+          <div id="dates" class="dates" aria-label="Trip dates"></div>
+          <a class="agenda-shortcut" href="#agenda">Day plan <span aria-hidden="true">↓</span></a>
+        </div>
         <div class="planning-grid">
           <section class="map-card" aria-labelledby="map-title">
             <div class="map-top"><h2 id="map-title">Route map</h2>
@@ -58,7 +61,7 @@
             <div id="map" aria-label="Interactive OpenStreetMap trip map"></div>
             <aside class="winter"><span aria-hidden="true">❄</span> Allow extra time on winter roads. Old Faithful requires authorized winter transport. <a target="_blank" rel="noopener noreferrer" href="https://www.nps.gov/yell/planyourvisit/parkroads.htm">NPS road conditions</a></aside>
           </section>
-          <section id="agenda" class="agenda" aria-label="Daily plan"></section>
+          <section id="agenda" class="agenda" aria-label="Daily plan" tabindex="-1"></section>
         </div>
       </section>
       <section id="bookings" hidden aria-label="Bookings"></section>
