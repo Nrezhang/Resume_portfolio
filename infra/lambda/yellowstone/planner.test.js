@@ -111,3 +111,14 @@ test('packing is optional for older trips and each bag can change independently'
     assert.equal(validPlan({ ...initial, packing: [{ ...item, ...invalid }] }), false);
   }
 });
+
+test('private locations validate coordinates and accept older plans without pins', () => {
+  const point = { id: 'stay', name: 'Example stay', address: 'Example address', latitude: 45, longitude: -110 };
+  const plan = structuredClone(example);
+  assert.ok(validPlan(plan));
+  plan.mapPlaces = [point];
+  plan.days[0].stayPlace = 'trip-stay';
+  assert.ok(validPlan(plan));
+  assert.equal(validPlan({ ...plan, mapPlaces: [{ ...point, latitude: 92 }] }), false);
+  assert.equal(validPlan({ ...plan, mapPlaces: [{ ...point, longitude: null }] }), false);
+});

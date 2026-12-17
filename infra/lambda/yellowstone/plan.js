@@ -22,10 +22,14 @@ function list(values, validate) {
 function validPlan(plan) {
   if (!plan || Buffer.byteLength(JSON.stringify(plan)) > 175000) return false;
   return Array.isArray(plan.travelers) && plan.travelers.length === 2 && Array.from(plan.travelers).every(named) &&
+    (plan.mapPlaces === undefined || list(plan.mapPlaces, (point) => point && id(point.id) &&
+      named(point.name) && named(point.address) &&
+      Number.isFinite(point.latitude) && Math.abs(point.latitude) <= 90 &&
+      Number.isFinite(point.longitude) && Math.abs(point.longitude) <= 180)) &&
     Array.isArray(plan.days) && plan.days.length === 6 &&
     Array.from(plan.days).every((day, index) => {
       return day && isoDay(day.date) && (index === 0 || plan.days[index - 1].date < day.date) &&
-        named(day.title) && text(day.stay, 180) && text(day.notes) &&
+        named(day.title) && (day.stayPlace === undefined || id(day.stayPlace)) && text(day.stay, 180) && text(day.notes) &&
         list(day.activities, (activity) => activity && id(activity.id) && named(activity.title) &&
           clock(activity.time) && text(activity.place, 180) && text(activity.notes) &&
           status(activity.status, ['Planned', 'Proposed', 'Confirmed']));
