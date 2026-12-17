@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Yellowstone</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        min-height: 100vh;
+        margin: 0;
+        padding: 2rem;
+        display: grid;
+        place-items: center;
+        background: #17332d;
+        color: #f4eecb;
+        font-family: system-ui, sans-serif;
+      }
+      main { width: min(100%, 38rem); }
+      h1 {
+        margin: 0;
+        font: normal clamp(2.5rem, 10vw, 6rem)/1 Georgia, serif;
+        overflow-wrap: anywhere;
+      }
+      p {
+        margin: 1.25rem 0 0;
+        color: #d4dec1;
+        line-height: 1.5;
+      }
+      #google-button { margin-top: 1.25rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Yellowstone</h1>
+      <section id="sign-in" aria-label="Sign in">
+        <p>Sign in with an approved Google account to open this site.</p>
+        <div id="google-button"></div>
+        <p id="status" role="status">Loading Google sign-in…</p>
+        <noscript><p>Enable JavaScript to sign in.</p></noscript>
+      </section>
+      <p id="page-content" hidden></p>
+    </main>
+    <script>
+      const signIn = document.getElementById('sign-in');
+      const status = document.getElementById('status');
+      const button = document.getElementById('google-button');
+      const content = document.getElementById('page-content');
+      const endpoint = '/api/yellowstone';
+      let signingIn = false;
+
+      async function openSite({ credential }) {
+        if (signingIn) return;
+        signingIn = true;
+        status.textContent = 'Signing in…';
+        try {
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ credential }),
+          });
+          if (response.status === 401) {
+            throw new Error('Sign in with an approved Google account to continue.');
+          }
+          if (!response.ok) throw new Error('Yellowstone is unavailable. Try again.');
+          const page = await response.json();
+          content.textContent = page.message;
+          content.hidden = false;
+          signIn.hidden = true;
+        } catch (error) {
+          status.textContent = error instanceof TypeError ? 'Could not connect. Try again.' : error.message;
+        } finally {
+          signingIn = false;
+        }
+      }
+
+      async function loadSignIn() {
+        try {
+          const response = await fetch(endpoint);
+          if (!response.ok) throw new Error();
+          const { googleClientId } = await response.json();
+          if (!googleClientId) throw new Error();
+          const script = document.createElement('script');
+          script.src = 'https://accounts.google.com/gsi/client';
+          await new Promise((resolve, reject) => {
+            script.onload = resolve;
+            script.onerror = reject;
+            document.head.append(script);
+          });
+          window.google.accounts.id.initialize({
+            client_id: googleClientId,
+            callback: openSite,
+            ux_mode: 'popup',
+          });
+          window.google.accounts.id.renderButton(button, { theme: 'outline', size: 'large' });
+          status.textContent = '';
+        } catch {
+          status.textContent = 'Google sign-in could not load. Refresh to try again.';
+        }
+      }
+
+      if (location.protocol === 'https:' && location.hostname !== 'www.henryszhang.dev') {
+        location.replace('https://www.henryszhang.dev/yellowstone');
+      } else {
+        loadSignIn();
+      }
+    </script>
+  </body>
+</html>

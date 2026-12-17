@@ -1,4 +1,6 @@
 const assert = require('node:assert/strict');
+const { existsSync } = require('node:fs');
+const path = require('node:path');
 const test = require('node:test');
 const defaultContent = require('../client/src/content/defaultContent.json');
 const { handler, __testables } = require('../infra/lambda/index.js');
@@ -12,13 +14,14 @@ const event = (method, path, { body, token } = {}) => ({
 
 const payload = (response) => JSON.parse(response.body);
 
-function mockAuthConfig(t) {
+function mockAuthConfig(t, extraConfig = {}) {
   __testables.resetAuthConfigForTests();
   t.after(() => __testables.resetAuthConfigForTests());
   t.mock.method(__testables.clients.secrets, 'send', async () => ({
     SecretString: JSON.stringify({
       googleClientId: 'test-client-id',
       allowedEmails: ['henryszhang83@gmail.com', 'hsz2011@nyu.edu'],
+      ...extraConfig,
     }),
   }));
 }
@@ -86,6 +89,30 @@ test('rejects a verified Google account outside the allowlist', async (t) => {
 
   assert.equal(response.statusCode, 403);
   assert.match(payload(response).message, /not allowed/i);
+});
+
+test('a Yellowstone guest can read the travel page without getting an editor session', {
+  skip: !existsSync(path.join(__dirname, '../infra/lambda/yellowstone')),
+}, async (t) => {
+  mockAuthConfig(t, { yellowstoneAllowedEmails: [' Guest@example.com '] });
+  t.mock.method(__testables.clients.googleClient, 'verifyIdToken', async () => ({
+    getPayload: () => ({ email: 'guest@example.com', email_verified: true }),
+  }));
+  const read = t.mock.method(__testables.clients.dynamo, 'send', async (command) => {
+    assert.equal(command.constructor.name, 'GetItemCommand');
+    assert.deepEqual(command.input.Key, { id: { S: 'yellowstone' } });
+    return { Item: { content: { S: JSON.stringify({ message: 'Travel plans' }) } } };
+  });
+
+  const credentials = { body: { credential: 'valid' } };
+  const travel = await handler(event('POST', '/yellowstone', credentials));
+  assert.equal(travel.statusCode, 200);
+  assert.deepEqual(payload(travel), { message: 'Travel plans' });
+  assert.equal(travel.headers['cache-control'], 'no-store');
+
+  const editor = await handler(event('POST', '/auth/google', credentials));
+  assert.equal(editor.statusCode, 403);
+  assert.equal(read.mock.callCount(), 1);
 });
 
 test('rejects a Google account with an unverified email', async (t) => {
