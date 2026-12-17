@@ -122,3 +122,14 @@ test('private locations validate coordinates and accept older plans without pins
   assert.equal(validPlan({ ...plan, mapPlaces: [{ ...point, latitude: 92 }] }), false);
   assert.equal(validPlan({ ...plan, mapPlaces: [{ ...point, longitude: null }] }), false);
 });
+
+test('bookings can carry an itinerary day, place and budget amounts without requiring legacy bookings to change', () => {
+  const booking = { id: 'tour', title: 'Tour', date: '', details: '', url: '', status: 'Confirmed' };
+  const validBooking = fields => validPlan({ ...example, bookings: [{ ...booking, ...fields }] });
+  const linked = { itineraryDay: example.days[0].date, place: 'museum', estimate: null, actual: 10000, payer: '0', split: 'even' };
+  assert.equal(validBooking({}), true);
+  assert.equal(validBooking(linked), true);
+  assert.equal(validBooking({ ...linked, itineraryDay: '2099-01-01' }), false);
+  assert.equal(validBooking({ ...linked, actual: -1 }), false);
+  assert.equal(validBooking({ ...linked, place: {} }), false);
+});

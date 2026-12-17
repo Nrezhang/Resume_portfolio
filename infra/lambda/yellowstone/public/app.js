@@ -307,6 +307,9 @@ function renderItinerary(fit) {
     row.append(el('span', 'time', time), detail, button('Edit', () => openEditor('activities', activity, day.date)));
     list.append(row);
   }
+  for (const booking of bookingsOn(day.date)) {
+    list.append(bookingRow(booking));
+  }
   if (!list.children.length) list.append(el('li', 'helper', 'No activities yet.'));
   const items = [heading];
   if (day.stayPlace && Object.hasOwn(places, day.stayPlace)) {
@@ -322,6 +325,33 @@ function renderItinerary(fit) {
   items.push(actions, list);
   $('agenda').replaceChildren(...items);
   updateMap(fit);
+}
+
+function bookingsOn(date) {
+  return trip.plan.bookings.filter(booking => booking.itineraryDay === date);
+}
+
+function bookingRow(booking) {
+  const row = el('li', 'row booking');
+  const detail = el('div');
+  detail.append(el('h3', '', booking.title), badge(booking.status));
+  const dates = [booking.itineraryDay, booking.date].filter(Boolean).join(' · ');
+  if (dates) detail.append(el('p', 'details', dates));
+  if (booking.actual != null) detail.append(el('p', 'details', money.format(booking.actual / 100) + ' paid'));
+  else if (booking.estimate != null) detail.append(el('p', 'details', money.format(booking.estimate / 100) + ' estimated'));
+  if (Object.hasOwn(places, booking.place)) {
+    const [name, , , address] = places[booking.place];
+    const location = tab === 'itinerary' && window.L
+      ? button(name, () => focusPin(booking.place), 'location-link') : el('span', '', name);
+    const line = el('p', 'details');
+    line.append(location);
+    if (address) line.append(' · ' + address);
+    detail.append(line);
+  }
+  if (booking.details) detail.append(el('p', '', booking.details));
+  if (booking.url) detail.append(link('Booking website', booking.url));
+  row.append(detail, button('Edit', () => openEditor('bookings', booking)));
+  return row;
 }
 
 function renderBookings() {
@@ -348,14 +378,7 @@ function renderBookings() {
   }
   const list = el('ul', 'list');
   for (const booking of bookings.filter(({ status }) => bookingFilter === 'All' || bookingFilter === status)) {
-    const row = el('li', 'row booking');
-    const detail = el('div');
-    detail.append(el('h3', '', booking.title), badge(booking.status));
-    if (booking.date) detail.append(el('p', 'details', booking.date));
-    if (booking.details) detail.append(el('p', '', booking.details));
-    if (booking.url) detail.append(link('Booking website', booking.url));
-    row.append(detail, button('Edit', () => openEditor('bookings', booking)));
-    list.append(row);
+    list.append(bookingRow(booking));
   }
   if (!list.children.length) list.append(el('li', 'helper', 'No bookings in this view.'));
   section.append(header, filters, list);
@@ -459,7 +482,9 @@ function renderPacking(focusKey = document.activeElement.dataset.packKey) {
 }
 
 function renderBudget() {
-  const { travelers, expenses } = trip.plan;
+  const { travelers, bookings } = trip.plan;
+  const pricedBookings = bookings.filter(item => item.estimate != null || item.actual != null);
+  const expenses = [...trip.plan.expenses, ...pricedBookings];
   const totals = budgetTotals(expenses);
   const section = el('div', 'card');
   const header = el('div', 'section-head');
@@ -490,10 +515,13 @@ function renderBudget() {
     const payer = expense.payer === '' ? 'Payer unassigned' : 'Paid by ' + travelers[expense.payer];
     const split = expense.split === 'even' ? 'Split 50/50' : 'For ' + travelers[expense.split];
     detail.append(el('h3', '', expense.title), el('p', 'details', payer + ' · ' + split));
+    const isBooking = pricedBookings.includes(expense);
+    if (isBooking && Object.hasOwn(places, expense.place)) detail.append(el('p', 'details', places[expense.place][0]));
     const amount = el('div', 'amount');
     amount.append(el('p', '', expense.actual === null ? '— actual' : money.format(expense.actual / 100) + ' actual'));
     amount.append(el('p', 'details', expense.estimate === null ? '— est.' : money.format(expense.estimate / 100) + ' est.'));
-    row.append(detail, amount, button('Edit', () => openEditor('expenses', expense)));
+    row.append(detail, amount, button(isBooking ? 'Edit booking' : 'Edit', () =>
+      openEditor(isBooking ? 'bookings' : 'expenses', expense)));
     list.append(row);
   }
   if (!list.children.length) list.append(el('li', 'helper', 'No expenses yet.'));
@@ -554,7 +582,8 @@ function updateMap(fit) {
       $('route').append(el('small', '', 'Route lines are unavailable. Use the destination pins and directions.'));
     });
   }
-  const pins = new Set(wholeTrip ? Object.keys(places) : day.activities.map(({ place }) => place));
+  const dayStops = [...day.activities, ...bookingsOn(day.date)];
+  const pins = new Set(wholeTrip ? Object.keys(places) : dayStops.map(({ place }) => place));
   if (day.stayPlace) pins.add(day.stayPlace);
   mapLayers.clearLayers();
   pinMarkers.clear();
@@ -574,8 +603,8 @@ function updateMap(fit) {
     const content = el('div');
     content.append(el('strong', '', name));
     if (address) content.append(el('p', '', address));
-    const dayActivities = day.activities.filter(({ place }) => id === place);
-    for (const { title } of dayActivities) content.append(el('p', '', title));
+    const stops = dayStops.filter(({ place }) => id === place);
+    for (const { title } of stops) content.append(el('p', '', title));
     if (!['faithful', 'canyon'].includes(id)) {
       const params = new URLSearchParams({ api: '1', query: latitude + ',' + longitude });
       content.append(link('Open location', 'https://www.google.com/maps/search/?' + params));
@@ -601,6 +630,18 @@ function updateMap(fit) {
   }
 }
 
+function locationField() {
+  return ['place', 'Map location', 'select', [['', 'No map location'], ...Object.entries(places).map(([id, [name]]) => [id, name])]];
+}
+
+function paymentFields() {
+  return [
+    ['estimate', 'Estimated price (USD)', 'number'], ['actual', 'Actual payment (USD)', 'number'],
+    ['payer', 'Who paid?', 'select', [['', 'Unassigned'], ...trip.plan.travelers.map((name, index) => [String(index), name])]],
+    ['split', 'Split', 'select', [['even', '50/50'], ...trip.plan.travelers.map((name, index) => [String(index), name + ' only'])]],
+  ];
+}
+
 const fieldsFor = {
   day: () => [
     ['title', 'Day title', 'text', true], ['stay', 'Accommodation', 'text'], ['notes', 'Daily notes', 'textarea'],
@@ -608,13 +649,17 @@ const fieldsFor = {
   activities: () => [
     ['title', 'Activity', 'text', true], ['time', 'Start time (local)', 'time'],
     ['status', 'Status', 'select', ['Planned', 'Proposed', 'Confirmed']],
-    ['place', 'Map location', 'select', [['', 'No map location'], ...Object.entries(places).map(([id, [name]]) => [id, name])]],
+    locationField(),
     ['notes', 'Details', 'textarea'],
   ],
   bookings: () => [
-    ['title', 'Reservation', 'text', true], ['date', 'Date or date range', 'text'],
+    ['title', 'Reservation', 'text', true],
+    ['itineraryDay', 'Show on itinerary', 'select', [['', 'No day selected'],
+      ...trip.plan.days.map(day => [day.date, day.date + ' · ' + day.title])]],
+    ['date', 'Additional dates or date range', 'text'], locationField(),
     ['status', 'Status', 'select', ['To book', 'Optional', 'Confirmed']],
     ['url', 'Booking link (HTTPS)', 'url'], ['details', 'Reservation details', 'textarea'],
+    ...paymentFields(),
   ],
   packing: () => [
     ['title', 'Item', 'text', true], ['priority', 'Priority', 'select', ['Essential', 'Optional']],
@@ -622,14 +667,12 @@ const fieldsFor = {
       [['', 'Leave off list'], 'To pack', 'To buy', 'Packed']]),
   ],
   expenses: () => [
-    ['title', 'Expense', 'text', true], ['estimate', 'Estimated price (USD)', 'number'], ['actual', 'Actual payment (USD)', 'number'],
-    ['payer', 'Who paid?', 'select', [['', 'Unassigned'], ...trip.plan.travelers.map((name, index) => [String(index), name])]],
-    ['split', 'Split', 'select', [['even', '50/50'], ...trip.plan.travelers.map((name, index) => [String(index), name + ' only'])]],
+    ['title', 'Expense', 'text', true], ...paymentFields(),
   ],
 };
 
 const defaults = {
-  activities: { status: 'Planned' }, bookings: { status: 'To book' }, expenses: { split: 'even' },
+  activities: { status: 'Planned' }, bookings: { status: 'To book', split: 'even' }, expenses: { split: 'even' },
 };
 const groupNames = { packing: 'packing item', activities: 'activity', bookings: 'booking', expenses: 'expense' };
 

@@ -19,6 +19,11 @@ function list(values, validate) {
     new Set(values.map((value) => value.id)).size === values.length;
 }
 
+function validPayment(item) {
+  return cents(item.estimate) && cents(item.actual) &&
+    status(item.payer, ['', '0', '1']) && status(item.split, ['even', '0', '1']);
+}
+
 function validPlan(plan) {
   if (!plan || Buffer.byteLength(JSON.stringify(plan)) > 175000) return false;
   return Array.isArray(plan.travelers) && plan.travelers.length === 2 && Array.from(plan.travelers).every(named) &&
@@ -39,10 +44,12 @@ function validPlan(plan) {
       [item.bag0, item.bag1].every((state) => status(state, ['', 'To buy', 'To pack', 'Packed'])))) &&
     list(plan.bookings, (booking) => booking && id(booking.id) && named(booking.title) &&
       text(booking.date, 80) && text(booking.details) && bookingUrl(booking.url) &&
+      (booking.place === undefined || text(booking.place, 180)) &&
+      (booking.itineraryDay === undefined || booking.itineraryDay === '' || plan.days.some(day => day.date === booking.itineraryDay)) &&
+      ((booking.estimate === undefined && booking.actual === undefined && booking.payer === undefined && booking.split === undefined) || validPayment(booking)) &&
       status(booking.status, ['To book', 'Optional', 'Confirmed'])) &&
     list(plan.expenses, (expense) => expense && id(expense.id) && named(expense.title) &&
-      cents(expense.estimate) && cents(expense.actual) &&
-      status(expense.payer, ['', '0', '1']) && status(expense.split, ['even', '0', '1']));
+      validPayment(expense));
 }
 
 const validUpdate = ({ plan, revision } = {}) =>
