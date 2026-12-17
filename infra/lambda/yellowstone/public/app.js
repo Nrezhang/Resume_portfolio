@@ -33,6 +33,7 @@ let tab = 'itinerary';
 let dayIndex = 0;
 let wholeTrip = false;
 let bookingFilter = 'All';
+let bagFilter = 'all';
 let refreshing = false;
 let edit;
 let pendingConflict;
@@ -108,7 +109,7 @@ function resetSession() {
   sessionStorage.removeItem(sessionKey);
   $('editor').close();
   $('edit-fields').replaceChildren();
-  for (const id of ['dates', 'agenda', 'route', 'bookings', 'budget', 'trip-dates']) $(id).replaceChildren();
+  for (const id of ['dates', 'agenda', 'route', 'bookings', 'budget', 'pack-list', 'pack-progress', 'pack-notice', 'bag-filters', 'trip-dates']) $(id).replaceChildren();
   mapLayers?.clearLayers();
   pinMarkers.clear();
   edit = undefined;
@@ -232,11 +233,12 @@ function render(fit = false) {
   const first = dateText(days[0].date, { month: 'short', day: 'numeric', year: 'numeric' });
   const last = dateText(days.at(-1).date, { month: 'short', day: 'numeric', year: 'numeric' });
   $('trip-dates').textContent = first + ' – ' + last + ' · ' + travelers.join(' & ');
-  for (const section of ['itinerary', 'bookings', 'budget']) $(section).hidden = tab !== section;
+  for (const section of ['itinerary', 'bookings', 'budget', 'packing']) $(section).hidden = tab !== section;
   for (const toggle of document.querySelectorAll('[data-tab]')) toggle.setAttribute('aria-pressed', String(toggle.dataset.tab === tab));
   if (tab === 'itinerary') renderItinerary(fit);
   if (tab === 'bookings') renderBookings();
   if (tab === 'budget') renderBudget();
+  if (tab === 'packing') renderPacking();
 }
 
 function renderItinerary(fit) {
@@ -333,6 +335,65 @@ function renderBookings() {
   if (!list.children.length) list.append(el('li', 'helper', 'No bookings in this view.'));
   section.append(header, filters, list);
   $('bookings').replaceChildren(section);
+}
+
+function renderPacking() {
+  const { travelers, packing = [] } = trip.plan;
+  const focusedKey = document.activeElement.dataset.packKey;
+  const filters = [['all', 'All items'], ['bag0', travelers[0]], ['bag1', travelers[1]], ['both', 'Both']];
+  $('bag-filters').replaceChildren(...filters.map(([key, label]) => {
+    const control = button(label, () => { bagFilter = key; renderPacking(); });
+    control.dataset.packKey = key;
+    control.setAttribute('aria-pressed', String(bagFilter === key));
+    return control;
+  }));
+  $('pack-progress').textContent = travelers.map((name, index) => {
+    const key = 'bag' + index;
+    const assigned = packing.filter(item => item[key]);
+    return name + ' · ' + assigned.filter(item => item[key] === 'Packed').length + '/' + assigned.length + ' packed';
+  }).join('　');
+
+  const visible = packing.filter(item => bagFilter === 'all' ||
+    (bagFilter === 'both' ? item.bag0 && item.bag1 : item[bagFilter]));
+  const rows = visible.map(item => {
+    const row = el('li', 'row pack-row');
+    const title = el('div', 'activity-name');
+    title.append(el('h3', '', item.title));
+    if (item.priority === 'Optional') title.append(badge('Optional'));
+    const change = button('Edit', () => openEditor('packing', item));
+    change.setAttribute('aria-label', 'Edit ' + item.title);
+    change.dataset.packKey = item.id + '-edit';
+    const bags = el('div', 'pack-bags');
+    travelers.forEach((name, index) => {
+      const key = 'bag' + index;
+      const state = item[key];
+      const update = value => save({ group: 'packing', before: item, after: { [key]: value } });
+      let control;
+      if (state) {
+        control = el('label', 'pack-state');
+        const check = el('input');
+        check.type = 'checkbox';
+        check.checked = state === 'Packed';
+        check.dataset.packKey = item.id + key;
+        check.setAttribute('aria-label', item.title + ' packed for ' + name);
+        check.addEventListener('change', () => update(check.checked ? 'Packed' : 'To pack'));
+        control.append(check, el('span', '', name));
+        if (state === 'To buy') control.append(badge('To buy'));
+      } else {
+        control = button('+ ' + name + '’s bag', () => update('To pack'), 'quiet pack-join');
+        control.dataset.packKey = item.id + key;
+        control.setAttribute('aria-label', 'Add ' + item.title + ' to ' + name + '’s list');
+      }
+      bags.append(control);
+    });
+    row.append(title, change, bags);
+    return row;
+  });
+  if (!rows.length) rows.push(el('li', 'helper', bagFilter === 'both'
+    ? 'Items appear here when both travelers add them.' : 'No items in this list yet.'));
+  $('pack-list').replaceChildren(...rows);
+  if (focusedKey) Array.from($('packing').querySelectorAll('[data-pack-key]'))
+    .find(control => control.dataset.packKey === focusedKey)?.focus({ preventScroll: true });
 }
 
 function renderBudget() {
@@ -479,6 +540,11 @@ const fieldsFor = {
     ['status', 'Status', 'select', ['To book', 'Optional', 'Confirmed']],
     ['url', 'Booking link (HTTPS)', 'url'], ['details', 'Reservation details', 'textarea'],
   ],
+  packing: () => [
+    ['title', 'Item', 'text', true], ['priority', 'Priority', 'select', ['Essential', 'Optional']],
+    ...trip.plan.travelers.map((name, index) => ['bag' + index, name + '’s bag', 'select',
+      [['', 'Leave off list'], 'To pack', 'To buy', 'Packed']]),
+  ],
   expenses: () => [
     ['title', 'Expense', 'text', true], ['estimate', 'Estimated price (USD)', 'number'], ['actual', 'Actual payment (USD)', 'number'],
     ['payer', 'Who paid?', 'select', [['', 'Unassigned'], ...trip.plan.travelers.map((name, index) => [String(index), name])]],
@@ -489,9 +555,15 @@ const fieldsFor = {
 const defaults = {
   activities: { status: 'Planned' }, bookings: { status: 'To book' }, expenses: { split: 'even' },
 };
-const groupNames = { activities: 'activity', bookings: 'booking', expenses: 'expense' };
+const groupNames = { packing: 'packing item', activities: 'activity', bookings: 'booking', expenses: 'expense' };
 
 function openEditor(group, item = null, date = item?.date) {
+  if (saving) return;
+  if (group === 'packing') {
+    defaults.packing = { priority: 'Essential',
+      bag0: ['bag0', 'both'].includes(bagFilter) ? 'To pack' : '',
+      bag1: ['bag1', 'both'].includes(bagFilter) ? 'To pack' : '' };
+  }
   edit = { group, before: item === null ? null : structuredClone(item), date: group === 'activities' || group === 'day' ? date : undefined };
   $('edit-title').textContent = group === 'day' ? 'Edit day'
     : (item ? 'Edit ' : 'Add ') + groupNames[group];
@@ -539,6 +611,12 @@ function showConflict(error, operation) {
 async function save(operation, keep = false) {
   if (saving) return;
   saving = true;
+  const quickCheck = operation.group === 'packing' && !$('editor').open;
+  if (quickCheck) {
+    $('pack-notice').textContent = '';
+    $('pack-list').inert = true;
+    $('add-packing').disabled = true;
+  }
   $('save-item').disabled = true;
   $('remove-item').disabled = true;
   $('apply-conflict').disabled = true;
@@ -570,7 +648,12 @@ async function save(operation, keep = false) {
     }
     throw new Error('The trip is still changing. Try saving again.');
   } catch (error) {
-    if (error instanceof EditConflict) {
+    if (quickCheck) {
+      $('pack-notice').textContent = error instanceof EditConflict
+        ? 'This item changed on the other device. Review the checklist and try again.'
+        : 'Could not update the checklist. ' + error.message;
+      setSync('Not saved', 'error');
+    } else if (error instanceof EditConflict) {
       showConflict(error, operation);
       setSync('Review conflicting edit', 'error');
     } else {
@@ -579,6 +662,11 @@ async function save(operation, keep = false) {
     }
   } finally {
     saving = false;
+    if (quickCheck) {
+      $('pack-list').inert = false;
+      $('add-packing').disabled = false;
+      if (trip && tab === 'packing') renderPacking();
+    }
     $('save-item').disabled = false;
     $('remove-item').disabled = false;
     $('apply-conflict').disabled = false;
@@ -593,6 +681,10 @@ $('edit-form').addEventListener('submit', (event) => {
   for (const [name, , type] of fieldsFor[edit.group]()) {
     const value = String(data.get(name) || '').trim();
     after[name] = type === 'number' ? (value === '' ? null : Math.round(Number(value) * 100)) : value;
+  }
+  if (edit.group === 'packing' && !after.bag0 && !after.bag1) {
+    $('edit-notice').textContent = 'Choose at least one bag for this item.';
+    return;
   }
   if (after.url && !after.url.startsWith('https://')) {
     $('edit-notice').textContent = 'Enter an HTTPS booking link.';
@@ -632,6 +724,7 @@ $('export').addEventListener('click', () => {
   download.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
+$('add-packing').addEventListener('click', () => openEditor('packing'));
 $('sign-out').addEventListener('click', signOut);
 $('map-toggle').addEventListener('click', () => { wholeTrip = !wholeTrip; updateMap(true); });
 for (const toggle of document.querySelectorAll('[data-tab]')) {

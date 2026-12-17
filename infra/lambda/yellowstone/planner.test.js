@@ -96,3 +96,18 @@ test('separate field edits merge, same field edits conflict, and even splits bal
   merged.bookings.push({ id: 'test', title: 'Booking', date: '', status: 'Confirmed', details: '', url: 'javascript:alert(1)' });
   assert.equal(validPlan(merged), false);
 });
+
+test('packing is optional for older trips and each bag can change independently', async () => {
+  const { applyEdit } = await import('./public/sync.mjs');
+  const item = { id: 'item', title: 'Sample item', priority: 'Essential', bag0: 'To buy', bag1: '' };
+  const change = (plan, before, after) => applyEdit(plan, { group: 'packing', before, after });
+  const initial = change(example, null, item);
+  assert.ok(validPlan(initial));
+  const joined = change(initial, item, { bag1: 'To pack' });
+  const packed = change(joined, item, { bag0: 'Packed' });
+  assert.deepEqual(packed.packing, [{ ...item, bag0: 'Packed', bag1: 'To pack' }]);
+  assert.ok(validPlan(packed));
+  for (const invalid of [{ bag0: '', bag1: '' }, { bag1: 'yes' }, { priority: 'unknown' }]) {
+    assert.equal(validPlan({ ...initial, packing: [{ ...item, ...invalid }] }), false);
+  }
+});

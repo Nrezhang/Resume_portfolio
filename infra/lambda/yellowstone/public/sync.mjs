@@ -32,6 +32,7 @@ export function applyEdit(plan, { group, date, before, after }, keep = false) {
     return next;
   }
 
+  if (group === 'packing') next.packing ??= [];
   const items = day ? day.activities : next[group];
   const index = items.findIndex(({ id }) => id === (before ?? after).id);
   if (!before) {

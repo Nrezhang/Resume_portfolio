@@ -328,3 +328,19 @@ body {
   .dialog-actions { padding-top: .5rem; border-top: 1px solid var(--border); }
   .notice:not(:empty) { margin: .25rem 0; }
 }
+
+#pack-progress { margin: .55rem 0; font-size: .88rem; }
+.pack-row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.pack-bags { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem; }
+.pack-state, .pack-join {
+  display: inline-flex; gap: .4rem; align-items: center; min-height: 44px;
+  padding: .25rem .65rem; border-radius: .4rem; font-size: .88rem;
+}
+.pack-state { background: var(--soft); color: var(--forest); cursor: pointer; }
+.pack-state input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--forest); }
+.pack-state:has(input:checked) { background: #d4ebd9; }
+button.pack-join { border-style: dashed; }
+@media (max-width: 400px) {
+  .nav-bar { flex-wrap: wrap; }
+  .tabs { flex: 1 1 auto; justify-content: space-between; }
+}
