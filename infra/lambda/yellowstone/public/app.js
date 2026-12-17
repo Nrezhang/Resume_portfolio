@@ -374,7 +374,7 @@ function renderBudget() {
     list.append(row);
   }
   if (!list.children.length) list.append(el('li', 'helper', 'No expenses yet.'));
-  section.append(header, summary, button('Edit traveler names', () => openEditor('travelers', travelers)), list);
+  section.append(header, summary, list);
   $('budget').replaceChildren(section);
 }
 
@@ -484,9 +484,6 @@ const fieldsFor = {
     ['payer', 'Who paid?', 'select', [['', 'Unassigned'], ...trip.plan.travelers.map((name, index) => [String(index), name])]],
     ['split', 'Split', 'select', [['even', '50/50'], ...trip.plan.travelers.map((name, index) => [String(index), name + ' only'])]],
   ],
-  travelers: () => [
-    ['0', 'Traveler 1', 'text', true], ['1', 'Traveler 2', 'text', true],
-  ],
 };
 
 const defaults = {
@@ -496,7 +493,7 @@ const groupNames = { activities: 'activity', bookings: 'booking', expenses: 'exp
 
 function openEditor(group, item = null, date = item?.date) {
   edit = { group, before: item === null ? null : structuredClone(item), date: group === 'activities' || group === 'day' ? date : undefined };
-  $('edit-title').textContent = group === 'day' ? 'Edit day' : group === 'travelers' ? 'Traveler names'
+  $('edit-title').textContent = group === 'day' ? 'Edit day'
     : (item ? 'Edit ' : 'Add ') + groupNames[group];
   $('edit-fields').replaceChildren();
   $('edit-notice').textContent = '';
