@@ -785,7 +785,13 @@ $('shared-packing').addEventListener('change', () => renderPacking());
 $('sign-out').addEventListener('click', signOut);
 $('map-toggle').addEventListener('click', () => { wholeTrip = !wholeTrip; updateMap(true); });
 for (const toggle of document.querySelectorAll('[data-tab]')) {
-  toggle.addEventListener('click', () => { tab = toggle.dataset.tab; render(true); });
+  toggle.addEventListener('click', () => {
+    if (tab === toggle.dataset.tab) return;
+    tab = toggle.dataset.tab;
+    render(true);
+    // Use the same starting position regardless of the section's content height.
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  });
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh({ quiet: true }); });
 window.addEventListener('focus', () => refresh({ quiet: true }));
