@@ -130,6 +130,11 @@ main.shell { padding-bottom: 2.5rem; }
 .metric-value { margin-top: .17rem; font-size: clamp(1rem, 2.1vw, 1.5rem); color: var(--forest); font-variant-numeric: tabular-nums; }
 .metric-label { font-size: .85rem; }
 .expense { grid-template-columns: minmax(0, 1fr) max-content max-content; align-items: start; }
+.expense-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .45rem; }
+.expense-name .badge { white-space: nowrap; }
+.expense-name [data-status="Paid"] { color: #20543c; background: #dceee0; }
+.expense-name [data-status="Partly paid"] { color: #674909; background: #f7e5b3; }
+.expense-name [data-status="Unpaid"] { color: #832e40; background: #f5e2e4; }
 .expense .amount { text-align: right; font-variant-numeric: tabular-nums; }
 dialog { width: min(35rem, calc(100% - 1.25rem)); max-height: calc(100% - 1rem); overflow: auto; border: 1px solid var(--border); border-radius: .65rem; background: var(--surface); color: var(--ink); padding: 1.05rem; }
 dialog::backdrop { background: #10261fc4; }

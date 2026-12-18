@@ -1,5 +1,5 @@
 import { calendarLayout, clockAt, clockLabel, eventTiming } from './calendar.mjs';
-import { applyEdit, EditConflict, budgetTotals } from './sync.mjs';
+import { applyEdit, EditConflict, budgetTotals, expenseBudget } from './sync.mjs';
 
 const base = '/api/yellowstone';
 const sessionKey = 'yellowstone-planner-session';
@@ -611,37 +611,34 @@ function renderBudget() {
   const section = el('div', 'card');
   const header = el('div', 'section-head');
   const lead = el('div');
-  lead.append(el('h2', '', 'Trip budget'), el('p', 'helper', 'USD · estimates and actual payments are tracked separately.'));
+  lead.append(el('h2', '', 'Trip budget'), el('p', 'helper', 'Projected total includes payments and remaining estimates for both travelers. Unpriced items are excluded.'));
   header.append(lead, button('Add expense', () => openEditor('expenses'), ''));
   const summary = el('div', 'summary');
-  let balance = 'Settled';
-  if (!totals.actuals) balance = 'No payments yet';
-  else if (totals.unassigned) balance = 'Assign all payers';
-  else if (totals.balance) {
-    const owes = totals.balance > 0 ? 1 : 0;
-    balance = travelers[owes] + ' owes ' + travelers[1 - owes] + ' ' + money.format(Math.abs(totals.balance) / 100);
-  }
   for (const [label, value] of [
-    ['Estimated', totals.estimates ? money.format(totals.estimated / 100) : '—'],
-    ['Actual paid', totals.actuals ? money.format(totals.actual / 100) : '—'],
-    ['Balance between travelers', balance],
+    ['Paid so far', totals.paid],
+    ['Estimated left to pay', totals.remaining],
+    ['Projected trip total', totals.projected],
   ]) {
     const metric = el('div', 'metric');
-    metric.append(el('div', 'metric-label', label), el('div', 'metric-value', value));
+    metric.append(el('div', 'metric-label', label), el('div', 'metric-value', money.format(value / 100)));
     summary.append(metric);
   }
   const list = el('ul', 'list');
   for (const expense of expenses) {
     const row = el('li', 'row expense');
     const detail = el('div');
-    const payer = expense.payer === '' ? 'Payer unassigned' : 'Paid by ' + travelers[expense.payer];
+    const { paid, remaining, status } = expenseBudget(expense);
+    const title = el('div', 'expense-name');
+    title.append(el('h3', '', expense.title), badge(status));
     const split = expense.split === 'even' ? 'Split 50/50' : 'For ' + travelers[expense.split];
-    detail.append(el('h3', '', expense.title), el('p', 'details', payer + ' · ' + split));
+    const payer = paid > 0 && (expense.payer === '' ? 'Payer unassigned' : 'Paid by ' + travelers[expense.payer]);
+    detail.append(title, el('p', 'details', [payer, split].filter(Boolean).join(' · ')));
     const source = sources.get(expense);
     if (source && Object.hasOwn(places, expense.place)) detail.append(el('p', 'details', places[expense.place][0]));
     const amount = el('div', 'amount');
-    amount.append(el('p', '', expense.actual === null ? '— actual' : money.format(expense.actual / 100) + ' actual'));
-    amount.append(el('p', 'details', expense.estimate === null ? '— est.' : money.format(expense.estimate / 100) + ' est.'));
+    if (paid > 0) amount.append(el('p', '', money.format(paid / 100) + ' paid'));
+    if (remaining > 0) amount.append(el('p', paid > 0 ? 'details' : '', money.format(remaining / 100) + ' left'));
+    if (expense.estimate === 0 && paid === 0) amount.append(el('p', '', money.format(0)));
     row.append(detail, amount, editControl([source?.group || 'expenses', source?.date, expense.id].join(':'), expense.title, () =>
       openEditor(source?.group || 'expenses', expense, source?.date)));
     list.append(row);

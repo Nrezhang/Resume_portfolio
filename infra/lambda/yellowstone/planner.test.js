@@ -78,8 +78,8 @@ test('trip write checks the revision atomically and returns a conflict to the lo
   assert.equal(JSON.parse(read.body).plan.days[0].title, JSON.parse(responses.find(({ statusCode }) => statusCode === 200).body).plan.days[0].title);
 });
 
-test('separate field edits merge, same field edits conflict, and even splits balance to the cent', async () => {
-  const { applyEdit, EditConflict, budgetTotals } = await import('./public/sync.mjs');
+test('separate field edits merge and same field edits conflict', async () => {
+  const { applyEdit, EditConflict } = await import('./public/sync.mjs');
   const before = example.days[0];
   const latest = structuredClone(example);
   latest.days[0].title = 'Latest title';
@@ -91,7 +91,6 @@ test('separate field edits merge, same field edits conflict, and even splits bal
   edit.after.title = 'My title';
   assert.throws(() => applyEdit(latest, edit), EditConflict);
   assert.equal(applyEdit(latest, edit, true).days[0].title, 'My title');
-  assert.equal(budgetTotals([{ estimate: 101, actual: 101, payer: '0', split: 'even' }]).balance, 50);
   assert.ok(validPlan(merged));
   merged.bookings.push({ id: 'test', title: 'Booking', date: '', status: 'Confirmed', details: '', url: 'javascript:alert(1)' });
   assert.equal(validPlan(merged), false);
@@ -183,4 +182,18 @@ test('activity links are optional and use the same HTTPS validation as bookings'
   assert.ok(validPlan(plan));
   activity.url = 'javascript:alert(1)';
   assert.equal(validPlan(plan), false);
+});
+
+test('budget subtracts payments per item and retains the full amount actually spent', async () => {
+  const { budgetTotals, expenseBudget } = await import('./public/sync.mjs');
+  const items = [
+    [50000, 50000, 0, 'Paid'], [50000, 20000, 30000, 'Partly paid'],
+    [20000, 50000, 0, 'Paid'], [1299, null, 1299, 'Unpaid'],
+    [null, 1234, 0, 'Paid'], [null, null, 0, 'Unpriced'], [0, 0, 0, 'No cost'],
+  ];
+  for (const [estimate, actual, remaining, status] of items) {
+    assert.deepEqual(expenseBudget({estimate, actual}), {paid: actual ?? 0, remaining, status});
+  }
+  assert.deepEqual(budgetTotals(items.map(([estimate, actual]) => ({estimate, actual}))),
+    {paid: 121234, remaining: 31299, projected: 152533});
 });
