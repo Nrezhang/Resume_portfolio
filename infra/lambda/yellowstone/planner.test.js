@@ -173,3 +173,14 @@ test('address lookup requires a trip session and returns usable matches for a st
   fetchMock.mock.mockImplementation(async () => { throw new Error('offline'); });
   assert.equal((await lookup('12 Main St')).statusCode, 503);
 });
+
+test('activity links are optional and use the same HTTPS validation as bookings', () => {
+  const plan = structuredClone(example);
+  const activity = { id: 'walk', title: 'Walk', status: 'Planned', place: '', time: '', notes: 'Meet outside.' };
+  plan.days[0].activities.push(activity);
+  assert.ok(validPlan(plan));
+  activity.url = 'https://example.com/tour';
+  assert.ok(validPlan(plan));
+  activity.url = 'javascript:alert(1)';
+  assert.equal(validPlan(plan), false);
+});

@@ -7,7 +7,7 @@ const id = (value) => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(
 const cents = (value) => value === null || (Number.isSafeInteger(value) && value >= 0 && value <= 100000000);
 const clock = (value) => value === '' || (typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value));
 
-function bookingUrl(value) {
+function eventUrl(value) {
   if (value === '') return true;
   if (!text(value, 2000)) return false;
   try { return new URL(value).protocol === 'https:'; }
@@ -48,13 +48,13 @@ function validPlan(plan) {
         named(day.title) && (day.stayPlace === undefined || id(day.stayPlace)) && text(day.stay, 180) && text(day.notes) &&
         list(day.activities, (activity) => activity && id(activity.id) && named(activity.title) &&
           clock(activity.time) && validSchedule(activity) && optionalPayment(activity) && text(activity.place, 180) && text(activity.notes) &&
-          status(activity.status, ['Planned', 'Proposed', 'Confirmed']));
+          (activity.url === undefined || eventUrl(activity.url)) && status(activity.status, ['Planned', 'Proposed', 'Confirmed']));
     }) &&
     (plan.packing === undefined || list(plan.packing, (item) => item && id(item.id) && named(item.title) &&
       status(item.priority, ['Essential', 'Optional']) && (item.bag0 || item.bag1) &&
       [item.bag0, item.bag1].every((state) => status(state, ['', 'To buy', 'To pack', 'Packed'])))) &&
     list(plan.bookings, (booking) => booking && id(booking.id) && named(booking.title) &&
-      text(booking.date, 80) && text(booking.details) && bookingUrl(booking.url) && validSchedule(booking) && (!booking.time || booking.itineraryDay) &&
+      text(booking.date, 80) && text(booking.details) && eventUrl(booking.url) && validSchedule(booking) && (!booking.time || booking.itineraryDay) &&
       (booking.place === undefined || text(booking.place, 180)) &&
       (booking.itineraryDay === undefined || booking.itineraryDay === '' || plan.days.some(day => day.date === booking.itineraryDay)) &&
       optionalPayment(booking) &&
