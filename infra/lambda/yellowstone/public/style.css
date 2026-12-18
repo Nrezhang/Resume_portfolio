@@ -426,14 +426,13 @@ body {
 .key-activity::before, .key-booking::before { content: ''; display: inline-block; width: .56rem; height: .56rem; border-radius: 2px; background: #397158; margin-right: .24rem; }
 .key-booking::before { background: #a54545; }
 .calendar-scroll { min-height: 9rem; overflow: auto; border-block: 1px solid #d6c7a9; scrollbar-color: #9daea2 #f6f3e9; }
-.calendar-ruler { --hour: 3.55rem; position: relative; height: calc(var(--hours) * var(--hour)); min-width: calc(3.5rem + var(--max-lanes) * 6rem); }
-.hour-line { height: var(--hour); display: flex; align-items: flex-start; position: relative; }
+.calendar-ruler { --hour: 3.55rem; display: grid; grid-template-columns: 3.15rem minmax(0, 1fr); align-content: start; min-width: calc(3.5rem + var(--max-lanes) * 6rem); }
+.hour-line { grid-column: 1 / -1; display: flex; align-items: flex-start; position: relative; }
 .hour-line::after { content: ''; position: absolute; inset: 50% 0 auto 3.25rem; border-top: 1px dotted #dfd9c9; }
 .hour-label { width: 3.15rem; flex-shrink: 0; font-size: .72rem; font-weight: 650; color: #405d53; padding-top: .16rem; font-variant-numeric: tabular-nums; }
 button.hour-add { flex: 1; text-align: right; align-self: stretch; background: transparent; padding: .06rem .26rem; border: 0; border-top: 1px solid #d6cdb9; border-radius: 0; color: transparent; box-shadow: none; }
 button.hour-add:hover, button.hour-add:focus-visible { background: #e7efe5; color: #17533e; }
-.calendar-track { position: absolute; inset: 0 0 0 3.15rem; pointer-events: none; }
-button.calendar-event { pointer-events: auto; position: absolute; top: calc(var(--offset) * var(--hour)); height: max(1.3rem, calc(var(--span) * var(--hour) - 2px)); left: calc(100% * var(--lane) / var(--lanes)); width: calc(100% / var(--lanes) - 3px); min-height: 0; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: .05rem; overflow: hidden; text-align: left; border: 1px solid #aec7b8; border-left: 4px solid #397158; border-radius: .34rem; padding: .17rem .4rem; background: #e4efe6; color: #193f30; box-shadow: none; line-height: 1.18; }
+button.calendar-event { grid-column: 2; position: relative; align-self: stretch; margin-bottom: 2px; left: calc(100% * var(--lane) / var(--lanes)); width: calc(100% / var(--lanes) - 3px); min-height: 1.3rem; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: .05rem; overflow: hidden; text-align: left; border: 1px solid #aec7b8; border-left: 4px solid #397158; border-radius: .34rem; padding: .17rem .4rem; background: #e4efe6; color: #193f30; box-shadow: none; line-height: 1.18; }
 button.calendar-event[data-kind="bookings"] { border-color: #d9b9b3; border-left-color: #a54545; background: #fbebe4; color: #612b2d; }
 .calendar-event strong, .calendar-event small, .calendar-place { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .calendar-event strong { font-size: .85rem; flex-shrink: 0; }
