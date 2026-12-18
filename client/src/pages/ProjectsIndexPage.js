@@ -24,7 +24,7 @@ function ProjectShelf({ group, index }) {
             : <Link to={`/projects/${project.data?.id || project.id}`}><span>{project.title}</span><FiArrowUpRight aria-hidden="true" /></Link>}
           </h3>
           <p>{project.data?.description || project.summary}</p>
-          <Link className="project-index-action" to={`/projects/${project.data?.id || project.id}`} aria-label={`${project.data ? 'Explore project' : 'Project preview'}: ${project.title}`}>{project.data ? 'Explore project' : 'Project preview'} <FiArrowUpRight aria-hidden="true" /></Link>
+          <Link id={`project-action-${project.data?.id || project.id}`} className="project-index-action" to={`/projects/${project.data?.id || project.id}`} aria-label={`${project.data ? 'Explore project' : 'Project preview'}: ${project.title}`}>{project.data ? 'Explore project' : 'Project preview'} <FiArrowUpRight aria-hidden="true" /></Link>
         </div>
       </article>)}
     </div>
@@ -36,7 +36,7 @@ export default function ProjectsIndexPage({ projects }) {
   return <main className="projects-index-page" aria-labelledby="projects-page-heading">
     <div className="editorial-meta"><span>Projects / {content.profile.name}</span><span>Portfolio</span></div>
     <header className="editorial-hero">
-      <h1 id="projects-page-heading">Projects <FiArrowDownRight aria-hidden="true" /></h1><p>Applied AI, full-stack systems, and product-minded engineering.</p>
+      <h1 id="projects-page-heading" tabIndex={-1}>Projects <FiArrowDownRight aria-hidden="true" /></h1><p>Applied AI, full-stack systems, and product-minded engineering.</p>
     </header>
     <div className="projects-editorial-list">{groupProjects(projects).map((group, index) => <ProjectShelf key={group.id} group={group} index={index} />)}</div>
     <footer className="editorial-footer"><span>Behind the work.</span><nav aria-label="Explore more of my portfolio"><Link to="/experience">Experience <FiArrowUpRight aria-hidden="true" /></Link><Link to="/education">Education <FiArrowUpRight aria-hidden="true" /></Link><Link to="/resume">Resume <FiArrowUpRight aria-hidden="true" /></Link></nav></footer>

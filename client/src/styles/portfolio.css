@@ -262,7 +262,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .experience-list-heading > p:last-child { margin: 0; color: var(--muted); font-size: .82rem; }
 
 /* The journey and resume share one section, with a persistent view switch. */
-.experience-section [hidden] { display: none !important; }
+.experience-section > [role="tabpanel"][hidden] { display: none; }
 .experience-section-immersive { scroll-margin-top: 72px; }
 .experience-view-tabs { display: inline-flex; width: max-content; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
 .experience-view-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 8px 15px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: .78rem; font-weight: 700; cursor: pointer; transition: background 160ms ease, color 160ms ease; }
