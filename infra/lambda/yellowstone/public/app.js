@@ -111,6 +111,8 @@ function resetSession() {
   trip = undefined;
   places = publicPlaces;
   sessionStorage.removeItem(sessionKey);
+  $('event-popup').close();
+  $('event-body').replaceChildren();
   $('editor').close();
   $('edit-fields').replaceChildren();
   for (const id of ['dates', 'agenda', 'route', 'bookings', 'budget', 'pack-list', 'pack-notice', 'bag-filters', 'trip-dates']) $(id).replaceChildren();
@@ -334,23 +336,38 @@ function renderCalendar(day) {
   const last = Math.min(24, Math.max(20, ...blocks.map(b => Math.ceil(b.displayEnd / 60))));
   ruler.style.setProperty('--hours', last - first);
   ruler.style.setProperty('--max-lanes', Math.max(1, ...blocks.map(b => b.lanes)));
-  const detail = el('div', 'calendar-detail');
-  detail.hidden = true;
-  function inspect(entry, trigger) {
-    const { item, group } = entry;
-    detail.hidden = false;
-    const head = el('div', 'event-detail-head');
-    head.append(el('strong', '', item.title), button('Close', () => { detail.hidden = true; trigger.focus(); }));
-    const actions = el('div', 'event-actions');
-    actions.append(button('Edit ' + groupNames[group], () => openEditor(group, item, day.date)));
-    if (places[item.place]) actions.append(button(places[item.place][0], () => focusPin(item.place), 'location-link'));
-    detail.replaceChildren(head, el('p', 'details', (group === 'bookings' ? 'Booking' : 'Activity') + ' · ' + eventTiming(item) + ' · ' + item.status), actions);
-    if (places[item.place]?.[3]) detail.append(el('p', 'details', places[item.place][3]));
+  const popup = $('event-popup');
+  function showDetails({ item, group }) {
+    popup.dataset.group = group;
+    popup.dataset.id = item.id;
+    $('event-title').textContent = item.title;
+    $('event-when').textContent = (group === 'bookings' ? 'Booking' : 'Activity') + ' · ' + eventTiming(item) + ' · ' + item.status;
+    const body = $('event-body');
+    body.replaceChildren();
+    const place = places[item.place];
+    if (place) {
+      body.append(el('strong', '', place[0]));
+      if (place[3]) body.append(el('p', 'details', place[3]));
+    }
     const payment = eventPayment(item);
-    if (payment) detail.append(el('p', 'details', payment));
-    if (item.notes || item.details) detail.append(notesWithLinks(item.notes || item.details));
-    if (item.url?.startsWith('https://')) detail.append(link('Open event link', item.url));
-    head.querySelector('button').focus({preventScroll:true});
+    if (payment) body.append(el('p', 'details', payment));
+    if (item.notes || item.details) body.append(notesWithLinks(item.notes || item.details));
+    if (item.url?.startsWith('https://')) body.append(link('Open event link', item.url));
+    $('event-edit').textContent = 'Edit ' + groupNames[group];
+    $('event-edit').onclick = () => { popup.close(); openEditor(group, item, day.date); };
+    $('event-map').hidden = !place || !window.L;
+    $('event-map').onclick = () => {
+      delete popup.dataset.id;
+      popup.close();
+      focusPin(item.place);
+      pinMarkers.get(item.place)?.getElement()?.focus({preventScroll: true});
+    };
+    if (!popup.open) popup.showModal();
+  }
+  if (popup.open) {
+    const current = entries.find(({group, item}) => group === popup.dataset.group && item.id === popup.dataset.id);
+    if (current) showDetails(current);
+    else popup.close();
   }
   for (let h = first; h < last; h++) {
     const time = clockAt(h * 60);
@@ -362,8 +379,10 @@ function renderCalendar(day) {
   const track = el('div', 'calendar-track');
   for (const block of blocks) {
     const { item, group, start, displayEnd, lane, lanes } = block;
-    const card = button('', () => inspect(block, card), 'calendar-event');
+    const card = button('', () => showDetails(block), 'calendar-event');
     card.dataset.kind = group;
+    card.dataset.eventId = item.id;
+    card.setAttribute('aria-haspopup', 'dialog');
     card.dataset.short = String(displayEnd - start <= 50);
     card.style.setProperty('--offset', (start / 60) - first);
     card.style.setProperty('--span', (Math.min(item.endTime ? block.end : displayEnd, 1440) - start) / 60);
@@ -381,16 +400,20 @@ function renderCalendar(day) {
   const shelf = el('details', 'open-events');
   const summary = el('summary', '', 'Time open · ' + open.length);
   shelf.append(summary);
-  shelf.open = !blocks.length;
+  const previousShelf = $('agenda').dataset.date === day.date && $('agenda').querySelector('.open-events');
+  shelf.open = previousShelf ? previousShelf.open : !blocks.length;
   for (const entry of open) {
-    const row = button('', () => inspect(entry, row), 'open-event');
+    const row = button('', () => showDetails(entry), 'open-event');
+    row.dataset.kind = entry.group;
+    row.dataset.eventId = entry.item.id;
+    row.setAttribute('aria-haspopup', 'dialog');
     row.append(el('span', '', entry.item.title), badge(entry.item.status));
     shelf.append(row);
   }
   const sub = el('div', 'calendar-key');
   const legacyTimes = entries.some(({item}) => item.time && !item.clockBasis);
   sub.append(el('span', '', legacyTimes ? 'Local times as entered' : 'Mountain time'), el('span', 'key-activity', 'Activity'), el('span', 'key-booking', 'Booking'));
-  section.append(header, sub, detail);
+  section.append(header, sub);
   if (open.length) section.append(shelf);
   section.append(scroll);
   return section;
@@ -1078,6 +1101,19 @@ $('remove-item').addEventListener('click', () => {
   if (window.confirm('Remove this ' + groupNames[edit.group] + ' from the shared trip?')) save({ ...edit, after: null });
 });
 $('apply-conflict').addEventListener('click', () => pendingConflict && save(pendingConflict, true));
+$('event-close').addEventListener('click', () => $('event-popup').close());
+function restoreCalendarFocus() {
+  const popup = $('event-popup');
+  if (popup.open || $('editor').open) return;
+  if (popup.dataset.id && trip && tab === 'itinerary') {
+    const trigger = Array.from($('agenda').querySelectorAll('[data-event-id]')).find(node =>
+      node.dataset.kind === popup.dataset.group && node.dataset.eventId === popup.dataset.id);
+    (trigger || $('agenda')).focus({preventScroll: true});
+  }
+  delete popup.dataset.id;
+}
+$('event-popup').addEventListener('close', restoreCalendarFocus);
+$('editor').addEventListener('close', restoreCalendarFocus);
 $('close-editor').addEventListener('click', () => $('editor').close());
 $('editor').addEventListener('cancel', (event) => { if (saving) event.preventDefault(); });
 $('trip-tools').addEventListener('keydown', (event) => {

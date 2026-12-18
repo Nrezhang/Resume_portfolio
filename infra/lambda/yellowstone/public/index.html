@@ -79,6 +79,18 @@
       </section>
     </section>
   </main>
+  <dialog id="event-popup" aria-labelledby="event-title" closedby="any">
+    <header class="dialog-top">
+      <h2 id="event-title"></h2>
+      <button type="button" class="quiet" id="event-close" autofocus>Close</button>
+    </header>
+    <p id="event-when" class="details"></p>
+    <div id="event-body"></div>
+    <footer class="event-actions">
+      <button type="button" id="event-edit">Edit</button>
+      <button type="button" class="quiet" id="event-map">Show on map</button>
+    </footer>
+  </dialog>
   <dialog id="editor" aria-labelledby="edit-title">
     <form id="edit-form">
       <header class="dialog-top">
