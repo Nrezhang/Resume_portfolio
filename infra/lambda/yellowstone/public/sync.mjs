@@ -61,27 +61,23 @@ export function applyEdit(plan, { group, date, targetDate, before, after, newPla
   return next;
 }
 
+export function expenseBudget({ estimate, actual }) {
+  const paid = actual ?? 0;
+  const remaining = Math.max(0, (estimate ?? 0) - paid);
+  let status = 'Unpriced';
+  if (paid > 0) status = remaining > 0 ? 'Partly paid' : 'Paid';
+  else if (remaining > 0) status = 'Unpaid';
+  else if (estimate === 0) status = 'No cost';
+  return { paid, remaining, status };
+}
+
 export function budgetTotals(expenses) {
-  let estimated = 0;
-  let actual = 0;
-  let estimates = 0;
-  let actuals = 0;
-  let unassigned = 0;
-  let balance = 0;
+  let paid = 0;
+  let remaining = 0;
   for (const expense of expenses) {
-    if (expense.estimate !== null) {
-      estimated += expense.estimate;
-      estimates++;
-    }
-    if (expense.actual === null) continue;
-    actual += expense.actual;
-    actuals++;
-    if (expense.payer === '') {
-      unassigned++;
-      continue;
-    }
-    const firstShare = expense.split === 'even' ? Math.ceil(expense.actual / 2) : expense.split === '0' ? expense.actual : 0;
-    balance += (expense.payer === '0' ? expense.actual : 0) - firstShare;
+    const amounts = expenseBudget(expense);
+    paid += amounts.paid;
+    remaining += amounts.remaining;
   }
-  return { estimated, actual, estimates, actuals, unassigned, balance };
+  return { paid, remaining, projected: paid + remaining };
 }
