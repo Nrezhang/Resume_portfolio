@@ -150,6 +150,10 @@ test('calendar events keep their pin and price when rescheduled; old untimed rec
   const entry = time => ({item:{time}});
   const blocks = calendarLayout([{item:event}, entry('09:30'), entry('10:30'), entry('')]);
   assert.deepEqual(blocks.map(b => [b.lane,b.lanes]), [[0,2],[1,2],[0,1]]);
+  for (const nextStart of ['07:30', '07:45']) {
+    const morning = calendarLayout([{item:{time:'07:20', endTime:'07:30'}}, {item:{time:nextStart, endTime:'16:00'}}]);
+    assert.deepEqual(morning.map(b => [b.lane, b.lanes]), [[0,1],[0,1]]);
+  }
   moved.days[1].activities[0].endTime = '08:30';
   assert.equal(validPlan(moved), false);
 });

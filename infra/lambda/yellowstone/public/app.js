@@ -346,7 +346,12 @@ function renderCalendar(day) {
   const ruler = el('div', 'calendar-ruler');
   const first = Math.min(8, ...blocks.map(b => Math.floor(b.start / 60)));
   const last = Math.min(24, Math.max(20, ...blocks.map(b => Math.ceil(b.displayEnd / 60))));
-  ruler.style.setProperty('--hours', last - first);
+  // Shared grid lines keep the hour ruler aligned when a short event needs a larger tap target.
+  const hours = Array.from({ length: last - first + 1 }, (_, i) => (first + i) * 60);
+  const boundaries = [...new Set([...hours, ...blocks.flatMap(b => [b.start, b.displayEnd])])].sort((a, b) => a - b);
+  const row = new Map(boundaries.map((minute, i) => [minute, i + 1]));
+  ruler.style.gridTemplateRows = boundaries.slice(1).map((end, i) =>
+    'minmax(calc(var(--hour) * ' + ((end - boundaries[i]) / 60) + '), auto)').join(' ');
   ruler.style.setProperty('--max-lanes', Math.max(1, ...blocks.map(b => b.lanes)));
   const popup = $('event-popup');
   function showDetails({ item, group }, trigger) {
@@ -394,11 +399,11 @@ function renderCalendar(day) {
   for (let h = first; h < last; h++) {
     const time = clockAt(h * 60);
     const line = el('div', 'hour-line');
+    line.style.gridRow = row.get(h * 60) + ' / ' + row.get((h + 1) * 60);
     line.append(el('span', 'hour-label', clockLabel(time)), button('+', () => openEditor('activities', null, day.date, mobileBag, {time}), 'hour-add'));
     line.lastChild.setAttribute('aria-label', 'Add event at ' + clockLabel(time));
     ruler.append(line);
   }
-  const track = el('div', 'calendar-track');
   for (const block of blocks) {
     const { item, group, start, displayEnd, lane, lanes } = block;
     const card = button('', () => showDetails(block, card), 'calendar-event');
@@ -406,8 +411,7 @@ function renderCalendar(day) {
     card.dataset.eventId = item.id;
     card.setAttribute('aria-haspopup', 'dialog');
     card.dataset.short = String(displayEnd - start <= 50);
-    card.style.setProperty('--offset', (start / 60) - first);
-    card.style.setProperty('--span', (Math.min(item.endTime ? block.end : displayEnd, 1440) - start) / 60);
+    card.style.gridRow = row.get(start) + ' / ' + row.get(displayEnd);
     card.style.setProperty('--lane', lane);
     card.style.setProperty('--lanes', lanes);
     const time = eventTiming(item);
@@ -415,9 +419,8 @@ function renderCalendar(day) {
     card.title = item.title + ' · ' + time + ' · ' + item.status;
     card.append(el('strong', '', item.title), el('small', '', time));
     if (places[item.place]) card.append(el('span', 'calendar-place', places[item.place][0] + ' · ' + item.status));
-    track.append(card);
+    ruler.append(card);
   }
-  ruler.append(track);
   scroll.append(ruler);
   const shelf = el('details', 'open-events');
   const summary = el('summary', '', 'Time open · ' + open.length);

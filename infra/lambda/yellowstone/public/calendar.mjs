@@ -20,7 +20,7 @@ export function calendarLayout(entries) {
   const blocks = entries.filter(({ item }) => item.time).map(entry => {
     const start = minutes(entry.item.time);
     const end = entry.item.endTime ? minutes(entry.item.endTime) || 1440 : start;
-    return { ...entry, start, end, displayEnd: Math.max(end, start + 30) };
+    return { ...entry, start, end, displayEnd: entry.item.endTime ? end : Math.min(start + 30, 1440) };
   }).sort((a, b) => a.start - b.start || b.end - a.end);
   let cluster = [], lanes = [];
   const finish = () => { for (const block of cluster) block.lanes = lanes.length; };
