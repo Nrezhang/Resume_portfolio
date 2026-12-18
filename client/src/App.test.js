@@ -31,7 +31,12 @@ test('all homepage expansions preserve the draft and restore focus on close', as
   fireEvent.change(input, { target: { value: 'A question in progress' } });
   fireEvent.click(screen.getByRole('button', { name: 'Ask about me' }));
   expect(screen.getByRole('region', { name: 'Ask about me suggestions' })).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Projects' })).not.toBeInTheDocument();
+  const about = screen.getByRole('button', { name: 'Ask about me' });
+  expect(about).toHaveAttribute('aria-expanded', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'Projects' }));
+  expect(screen.queryByRole('region', { name: 'Ask about me suggestions' })).not.toBeInTheDocument();
+  fireEvent.click(about);
+  expect(about).toHaveAttribute('aria-controls', 'home-action-panel');
   fireEvent.keyDown(screen.getByRole('button', { name: 'Close suggestions' }), { key: 'Escape' });
   await waitFor(() => expect(screen.getByRole('button', { name: 'Ask about me' })).toHaveFocus());
   for (const label of ['Projects', 'Experience']) {

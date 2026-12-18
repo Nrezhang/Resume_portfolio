@@ -6,6 +6,9 @@ export const heroDefaults = {
   heroDescription: 'building AI systems, data products, and useful software.',
 };
 
+// Returning from a project or chat should show the introduction immediately.
+const introducedRoles = new Set();
+
 function TypedRole({ text, animate }) {
   const [visible, setVisible] = useState(text);
   const [typing, setTyping] = useState(false);
@@ -14,7 +17,7 @@ function TypedRole({ text, animate }) {
     let timer;
     const start = () => {
       clearTimeout(timer);
-      if (!animate || media.matches) { setVisible(text); setTyping(false); return; }
+      if (!animate || media.matches || introducedRoles.has(text)) { setVisible(text); setTyping(false); return; }
       let length = 0;
       setVisible('');
       setTyping(true);
@@ -22,7 +25,10 @@ function TypedRole({ text, animate }) {
         length += 1;
         setVisible(text.slice(0, length));
         if (length < text.length) timer = setTimeout(tick, 70);
-        else setTyping(false);
+        else {
+          introducedRoles.add(text);
+          setTyping(false);
+        }
       };
       timer = setTimeout(tick, 300);
     };
