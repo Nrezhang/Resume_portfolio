@@ -349,7 +349,7 @@ function renderCalendar(day) {
     const payment = eventPayment(item);
     if (payment) detail.append(el('p', 'details', payment));
     if (item.notes || item.details) detail.append(notesWithLinks(item.notes || item.details));
-    if (item.url) detail.append(link('Booking website', item.url));
+    if (item.url?.startsWith('https://')) detail.append(link('Open event link', item.url));
     head.querySelector('button').focus({preventScroll:true});
   }
   for (let h = first; h < last; h++) {
@@ -423,7 +423,7 @@ function bookingRow(booking) {
     detail.append(line);
   }
   if (booking.details) detail.append(el('p', '', booking.details));
-  if (booking.url) detail.append(link('Booking website', booking.url));
+  if (booking.url) detail.append(link('Open booking link', booking.url));
   row.append(detail, button('Edit', () => openEditor('bookings', booking)));
   return row;
 }
@@ -828,8 +828,9 @@ function eventFields(booking) {
     ['itineraryDay', 'Day', 'select', booking ? [['', 'Unscheduled'], ...days] : days],
     ['time', 'Start (Mountain)', 'time'], ['endTime', 'End (Mountain)', 'time'],
     locationField(), ['status', 'Status', 'select', booking ? ['To book', 'Optional', 'Confirmed'] : ['Planned', 'Proposed', 'Confirmed']],
-    [booking ? 'details' : 'notes', 'Details', 'textarea'],
-    ...(booking ? [['url', 'Booking link (HTTPS)', 'url'], ['date', 'Additional dates or date range', 'text']] : []),
+    [booking ? 'details' : 'notes', 'Description (optional)', 'textarea'],
+    ['url', 'Link (optional)', 'url'],
+    ...(booking ? [['date', 'Additional dates or date range', 'text']] : []),
     ...paymentFields(),
   ];
 }
@@ -909,6 +910,7 @@ function openEditor(group, item = null, date = item?.date, bagIndex = mobileBag,
     } else if (type === 'textarea') input.maxLength = 4000;
     else {
       input.type = type;
+      if (type === 'url') input.placeholder = 'https://';
       input.required = choice === true;
       if (type === 'number') {
         input.min = 0;
@@ -1061,7 +1063,7 @@ $('edit-form').addEventListener('submit', (event) => {
     return;
   }
   if (after.url && !after.url.startsWith('https://')) {
-    $('edit-notice').textContent = 'Enter an HTTPS booking link.';
+    $('edit-notice').textContent = 'Enter a link that starts with https://.';
     return;
   }
   if (groupNames[edit.group]) after.id = edit.before?.id || crypto.randomUUID();
