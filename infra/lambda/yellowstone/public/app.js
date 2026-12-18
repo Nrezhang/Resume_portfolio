@@ -401,10 +401,7 @@ function bookingsOn(date) {
 }
 
 function eventPayment(item) {
-  if (item.actual != null) {
-    const payer = trip.plan.travelers[item.payer];
-    return money.format(item.actual / 100) + (payer ? ' paid by ' + payer : ' paid');
-  }
+  if (item.actual != null) return money.format(item.actual / 100) + ' paid';
   return item.estimate == null ? '' : money.format(item.estimate / 100) + ' estimated';
 }
 
