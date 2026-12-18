@@ -357,6 +357,7 @@ function renderCalendar(day) {
     $('event-edit').onclick = () => { popup.close(); openEditor(group, item, day.date); };
     $('event-map').hidden = !place || !window.L;
     $('event-map').onclick = () => {
+      delete popup.dataset.id;
       popup.close();
       focusPin(item.place);
       pinMarkers.get(item.place)?.getElement()?.focus({preventScroll: true});
@@ -1104,7 +1105,7 @@ $('event-close').addEventListener('click', () => $('event-popup').close());
 function restoreCalendarFocus() {
   const popup = $('event-popup');
   if (popup.open || $('editor').open) return;
-  if (popup.dataset.id && trip && tab === 'itinerary' && document.activeElement === document.body) {
+  if (popup.dataset.id && trip && tab === 'itinerary') {
     const trigger = Array.from($('agenda').querySelectorAll('[data-event-id]')).find(node =>
       node.dataset.kind === popup.dataset.group && node.dataset.eventId === popup.dataset.id);
     (trigger || $('agenda')).focus({preventScroll: true});
