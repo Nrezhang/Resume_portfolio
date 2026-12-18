@@ -106,6 +106,18 @@ function setSync(label, state = '') {
   $('sync').dataset.state = state;
 }
 
+let confirmationTimer;
+function confirmSave() {
+  const confirmation = $('save-confirmation');
+  confirmation.hidden = false;
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    confirmation.getAnimations().forEach(animation => animation.cancel());
+    confirmation.animate([{ scale: '.96' }, { scale: '1.04', offset: .45 }, { scale: '1' }], { duration: 240 });
+  }
+  clearTimeout(confirmationTimer);
+  confirmationTimer = setTimeout(() => { confirmation.hidden = true; }, 1500);
+}
+
 function resetSession() {
   token = '';
   trip = undefined;
@@ -876,7 +888,13 @@ function openEditor(group, item = null, date = item?.date, bagIndex = mobileBag,
   fields.classList.toggle('event-fields', isEvent);
   const costs = el('details', 'event-costs');
   costs.open = tab === 'budget';
-  costs.append(el('summary', '', 'Budget & payment'));
+  const costToggle = el('summary', '', 'Budget & payment');
+  const icon = el('span', 'disclosure-icon');
+  icon.setAttribute('aria-hidden', 'true');
+  icon.append(el('span', '', '+'), el('span', '', '−'));
+  costToggle.append(icon);
+  const costFields = el('div', 'cost-fields');
+  costs.append(costToggle, costFields);
   if (isEvent && !item) {
     $('edit-title').textContent = 'Add event';
     const kind = el('label', '', 'Event type');
@@ -893,6 +911,7 @@ function openEditor(group, item = null, date = item?.date, bagIndex = mobileBag,
       draft.point = edit.point;
       if (draft.status !== 'Confirmed') delete draft.status;
       openEditor(select.value, null, draft.itineraryDay || trip.plan.days[dayIndex].date, bagIndex, draft);
+      fields.querySelector('select').focus({ preventScroll: true });
     });
   }
   for (const [name, label, type, choice] of fieldsFor[group]()) {
@@ -928,7 +947,7 @@ function openEditor(group, item = null, date = item?.date, bagIndex = mobileBag,
     input.value = type === 'number' && value !== '' && !Object.hasOwn(initial, name) ? (value / 100).toFixed(2) : value;
     wrapper.append(input);
     wrapper.dataset.field = name;
-    if (isEvent && ['estimate','actual','payer','split'].includes(name)) costs.append(wrapper);
+    if (isEvent && ['estimate','actual','payer','split'].includes(name)) costFields.append(wrapper);
     else fields.append(wrapper);
     if (isEvent && name === 'place') attachPinFields(fields, input, initial);
   }
@@ -980,6 +999,7 @@ async function save(operation, keep = false) {
         accept(current, Boolean(operation.newPlace || operation.after?.place !== operation.before?.place));
         $('editor').close();
         setSync(preview ? 'Saved locally' : 'Saved for both travelers');
+        confirmSave();
         return;
       } catch (error) {
         if (error.status !== 409) throw error;
@@ -1079,6 +1099,12 @@ $('remove-item').addEventListener('click', () => {
 });
 $('apply-conflict').addEventListener('click', () => pendingConflict && save(pendingConflict, true));
 $('close-editor').addEventListener('click', () => $('editor').close());
+$('editor').addEventListener('close', () => {
+  // A saved edit can replace the button that originally opened the dialog.
+  if (trip && document.activeElement === document.body) {
+    document.querySelector('[data-tab][aria-pressed="true"]').focus({ preventScroll: true });
+  }
+});
 $('editor').addEventListener('cancel', (event) => { if (saving) event.preventDefault(); });
 $('trip-tools').addEventListener('keydown', (event) => {
   if (event.key !== 'Escape' || !$('trip-tools').open) return;
@@ -1103,6 +1129,32 @@ $('export').addEventListener('click', () => {
 $('shared-packing').addEventListener('change', () => renderPacking());
 $('sign-out').addEventListener('click', signOut);
 $('map-toggle').addEventListener('click', () => { wholeTrip = !wholeTrip; updateMap(true); });
+// Keep native scrolling and only stretch on an outward pull that begins at an edge.
+const dates = $('dates');
+let edgePull;
+function releaseDates() {
+  edgePull = null;
+  dates.classList.remove('pulling');
+  dates.style.removeProperty('--pull');
+}
+dates.addEventListener('touchstart', event => {
+  releaseDates();
+  const limit = dates.scrollWidth - dates.clientWidth;
+  if (limit <= 1 || event.touches.length !== 1 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const side = dates.scrollLeft <= 1 ? 1 : dates.scrollLeft >= limit - 1 ? -1 : 0;
+  if (side) edgePull = { side, x: event.touches[0].clientX, y: event.touches[0].clientY };
+}, { passive: true });
+dates.addEventListener('touchmove', event => {
+  if (!edgePull) return;
+  const dx = event.touches[0].clientX - edgePull.x;
+  if (event.touches.length !== 1 || dx * edgePull.side < 0 ||
+      Math.abs(event.touches[0].clientY - edgePull.y) > Math.abs(dx)) return releaseDates();
+  dates.classList.add('pulling');
+  dates.style.setProperty('--pull', (edgePull.side * 20 * (1 - Math.exp(-Math.abs(dx) / 80))) + 'px');
+}, { passive: true });
+dates.addEventListener('touchend', releaseDates);
+dates.addEventListener('touchcancel', releaseDates);
+
 for (const toggle of document.querySelectorAll('[data-tab]')) {
   toggle.addEventListener('click', () => {
     if (tab === toggle.dataset.tab) return;
