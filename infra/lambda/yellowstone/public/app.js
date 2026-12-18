@@ -63,6 +63,18 @@ function button(label, action, css = 'quiet') {
   return result;
 }
 
+function editControl(key, name, action, label = 'Edit') {
+  const control = button('', () => {
+    action();
+    if ($('editor').open) edit.returnKey = key;
+  }, 'edit-control');
+  control.dataset.editKey = key;
+  control.setAttribute('aria-label', 'Edit ' + name);
+  control.title = 'Edit ' + name;
+  control.append(el('span', 'edit-face', label));
+  return control;
+}
+
 function link(label, url) {
   const result = el('a', '', label);
   result.href = url;
@@ -287,7 +299,7 @@ function renderItinerary(fit) {
   $('dates').replaceChildren(...dateButtons);
 
   const heading = el('div', 'day-head');
-  heading.append(el('h2', '', day.title), button('Edit day', () => openEditor('day', day)));
+  heading.append(el('h2', '', day.title), editControl(day.date, 'day: ' + day.title, () => openEditor('day', day), 'Edit day'));
   const items = [heading];
   if (day.stayPlace && Object.hasOwn(places, day.stayPlace)) {
     const [name, , , address] = places[day.stayPlace];
@@ -353,7 +365,7 @@ function renderCalendar(day) {
     if (payment) body.append(el('p', 'details', payment));
     if (item.notes || item.details) body.append(notesWithLinks(item.notes || item.details));
     if (item.url?.startsWith('https://')) body.append(link('Open event link', item.url));
-    $('event-edit').textContent = 'Edit ' + groupNames[group];
+    $('event-edit').setAttribute('aria-label', 'Edit ' + groupNames[group] + ': ' + item.title);
     $('event-edit').onclick = () => { popup.close(); openEditor(group, item, day.date); };
     $('event-map').hidden = !place || !window.L;
     $('event-map').onclick = () => {
@@ -457,7 +469,7 @@ function bookingRow(booking) {
   }
   if (booking.details) detail.append(el('p', '', booking.details));
   if (booking.url) detail.append(link('Open booking link', booking.url));
-  row.append(detail, button('Edit', () => openEditor('bookings', booking)));
+  row.append(detail, editControl(booking.id, booking.title, () => openEditor('bookings', booking)));
   return row;
 }
 
@@ -515,9 +527,7 @@ function packingRow(item, key, name) {
   });
   label.append(check, title);
   if (item[key] === 'To buy') label.append(el('small', 'buy-note', 'to buy'));
-  const editButton = button('✎', () => openEditor('packing', item), 'pack-pencil');
-  editButton.title = 'Edit ' + item.title;
-  editButton.setAttribute('aria-label', editButton.title);
+  const editButton = editControl(key + item.id, item.title, () => openEditor('packing', item), '');
   editButton.dataset.packKey = 'edit-' + key + item.id;
   row.append(label, editButton);
   return row;
@@ -632,7 +642,7 @@ function renderBudget() {
     const amount = el('div', 'amount');
     amount.append(el('p', '', expense.actual === null ? '— actual' : money.format(expense.actual / 100) + ' actual'));
     amount.append(el('p', 'details', expense.estimate === null ? '— est.' : money.format(expense.estimate / 100) + ' est.'));
-    row.append(detail, amount, button(source ? 'Edit ' + groupNames[source.group] : 'Edit', () =>
+    row.append(detail, amount, editControl([source?.group || 'expenses', source?.date, expense.id].join(':'), expense.title, () =>
       openEditor(source?.group || 'expenses', expense, source?.date)));
     list.append(row);
   }
@@ -979,7 +989,11 @@ function openEditor(group, item = null, date = item?.date, bagIndex = mobileBag,
       fields.querySelector('[data-field="endTime"]').after(el('p', 'details', 'Older event: check the time zone before updating its times to Mountain time.'));
     }
   }
-  if (!$('editor').open) $('editor').showModal();
+  if (!$('editor').open) {
+    $('save-item').classList.remove('saved');
+    $('save-item').lastElementChild.textContent = 'Save changes';
+    $('editor').showModal();
+  }
 }
 
 function showConflict(error, operation) {
@@ -1027,8 +1041,6 @@ async function save(operation, keep = false) {
             await new Promise(resolve => setTimeout(resolve, 450));
           }
           $('editor').close();
-          control.classList.remove('saved');
-          control.lastElementChild.textContent = 'Save changes';
         }
         return;
       } catch (error) {
@@ -1144,8 +1156,9 @@ $('editor').addEventListener('close', restoreCalendarFocus);
 $('close-editor').addEventListener('click', () => $('editor').close());
 $('editor').addEventListener('close', () => {
   // A saved edit can replace the button that originally opened the dialog.
-  if (trip && document.activeElement === document.body) {
-    document.querySelector('[data-tab][aria-pressed="true"]').focus({ preventScroll: true });
+  if (trip && !$('editor').open && document.activeElement === document.body) {
+    const opener = Array.from($(tab).querySelectorAll('[data-edit-key]')).find(node => node.dataset.editKey === edit?.returnKey);
+    (opener || document.querySelector('[data-tab][aria-pressed="true"]')).focus({ preventScroll: true });
   }
 });
 $('editor').addEventListener('cancel', (event) => { if (saving) event.preventDefault(); });

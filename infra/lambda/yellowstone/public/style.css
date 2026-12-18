@@ -293,7 +293,6 @@ body {
     min-height: 44px;
     min-width: 44px;
   }
-  .booking > button { align-self: start; }
 }
 
 @media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
@@ -378,9 +377,8 @@ body {
   @keyframes pack-stroke { from { background-size: 0% 100%; } 98% { background-size: 100% 100%; } to { background-size: 0% 100%; text-decoration-color: #364e61; } }
 }
 .buy-note { color: #8d3639; font: italic .83rem/1 Georgia,serif; white-space: nowrap; }
-.pack-pencil, .pack-copy-item, .pack-add, .pack-tab { border: 0; background: transparent; color: inherit; border-radius: .2rem; }
-.pack-pencil { flex: none; min-width: 2rem; min-height: var(--row-height); padding: 0; color: #57695e; font: 1.2rem/1 Georgia,serif; }
-.pack-pencil:hover, .pack-add:hover, .pack-copy-item:hover { background-color: #e9efde; }
+.pack-copy-item, .pack-add, .pack-tab { border: 0; background: transparent; color: inherit; border-radius: .2rem; }
+.pack-add:hover, .pack-copy-item:hover { background-color: #e9efde; }
 .pack-add, .pack-copy summary { min-height: var(--row-height); padding: .2rem 0; font: 650 .85rem/1.2 system-ui,sans-serif; color: #365841; }
 .pack-copy summary { cursor: pointer; align-content: center; }
 .pack-copy summary small { margin-left: .4rem; color: #536656; }
@@ -391,7 +389,7 @@ body {
 #pack-notice:not(:empty) { padding: .4rem; background: var(--paper); }
 @media (pointer: coarse) {
   .pack-page { --row-height: 2.35rem; }
-  .pack-pencil, .pack-add { min-width: 44px; }
+  .pack-add { min-width: 44px; }
   .pack-shared { min-height: 44px; }
 }
 @media (max-width: 700px) {
@@ -522,17 +520,63 @@ button.calendar-event[data-short="true"] { flex-direction: row; align-items: cen
   @keyframes saved-pulse { 45% { transform: scale(1.04); } }
   @keyframes draw-check { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
   @supports (interpolate-size: allow-keywords) {
-    .event-costs::details-content {
+    :is(.event-costs, .pack-copy, .open-events, .address-map)::details-content {
       interpolate-size: allow-keywords; block-size: 0; overflow: clip;
       transition: block-size 180ms ease-out, content-visibility 180ms allow-discrete;
     }
-    .event-costs[open]::details-content { block-size: auto; }
+    :is(.event-costs, .pack-copy, .open-events, .address-map)[open]::details-content { block-size: auto; }
   }
-  .trip-tools[open] > div { animation: tools-reveal 160ms ease-out; }
-  @keyframes tools-reveal { from { clip-path: inset(0 0 100% round .45rem); } to { clip-path: inset(0 round .45rem); } }
-  #editor[open]::backdrop { animation: editor-backdrop 120ms ease-out; }
+  .trip-tools::details-content { transition: content-visibility 150ms allow-discrete; }
+  .trip-tools > div {
+    opacity: 0; clip-path: inset(0 0 100% round .45rem); pointer-events: none;
+    transition: opacity 150ms, clip-path 150ms ease-out;
+  }
+  .trip-tools[open] > div { opacity: 1; clip-path: inset(0 round .45rem); pointer-events: auto; }
+
+  /* Native close releases focus immediately; keep only the visual exit in the top layer. */
+  :is(#editor, #event-popup) {
+    opacity: 0; translate: 0 5px;
+    transition: opacity 150ms, translate 150ms ease-out, display 150ms allow-discrete, overlay 150ms allow-discrete;
+  }
+  :is(#editor, #event-popup)[open] { opacity: 1; translate: 0; }
+  :is(#editor, #event-popup):not([open]), dialog:not([open])::backdrop { pointer-events: none; }
+  dialog::backdrop {
+    opacity: 0;
+    transition: opacity 150ms, display 150ms allow-discrete, overlay 150ms allow-discrete;
+  }
+  dialog[open]::backdrop { opacity: 1; }
+  @starting-style {
+    :is(#editor, #event-popup)[open] { opacity: 0; translate: 0 5px; }
+    dialog[open]::backdrop { opacity: 0; }
+  }
   #editor[open] .dialog-top { animation: editor-focus 140ms ease-out; }
   #editor[open] .fields { animation: editor-focus 170ms 45ms ease-out backwards; }
-  @keyframes editor-backdrop { from { opacity: 0; } }
   @keyframes editor-focus { from { opacity: 0; transform: translateY(4px); } }
+}
+
+.edit-control {
+  display: inline-flex; align-items: center; justify-content: center; align-self: start;
+  flex: none; padding: 0; min-width: 2rem; min-height: 1.8rem; border: 0;
+  background: transparent; color: var(--forest); font-size: .85rem; white-space: nowrap;
+}
+.edit-face { display: inline-flex; align-items: center; justify-content: center; gap: .25rem; padding: .3rem .38rem; border-radius: 5px; line-height: 1; }
+.edit-face::before {
+  content: ''; width: 15px; height: 15px; background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='m14.3 5.6 4.1 4.1M4 20l4.5-1 12-12a2.9 2.9 0 0 0-4.1-4.1l-12 12L4 20Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.row > .edit-control { justify-self: end; margin-top: -.23rem; }
+.pack-row .edit-control { align-self: center; }
+.pack-row .edit-face { width: 28px; height: 28px; padding: 0; border: 1px solid #b5c8b9; border-radius: 7px; background: #edf3ea; }
+.edit-control:is(:hover, :focus-visible) .edit-face { background: #dfebdf; }
+@media (pointer: coarse) {
+  .edit-control { min-height: 44px; min-width: 44px; }
+  .row > .edit-control { margin-top: -.55rem; }
+}
+@media (forced-colors: active) {
+  .edit-face::before { forced-color-adjust: none; background: ButtonText; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .edit-face { transition: background-color 140ms, transform 120ms ease-out; }
+  .edit-control:active .edit-face { transform: scale(.96); }
 }
