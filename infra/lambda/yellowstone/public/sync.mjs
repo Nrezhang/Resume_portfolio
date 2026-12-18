@@ -17,7 +17,7 @@ function patchFields(current, before, after, keep) {
   return next;
 }
 
-export function applyEdit(plan, { group, date, before, after }, keep = false) {
+export function applyEdit(plan, { group, date, targetDate, before, after, newPlace }, keep = false) {
   const next = structuredClone(plan);
   if (group === 'travelers') {
     const patched = patchFields(next.travelers, before, after, keep);
@@ -32,6 +32,12 @@ export function applyEdit(plan, { group, date, before, after }, keep = false) {
     return next;
   }
 
+  if (newPlace && after?.place === 'trip-' + newPlace.id) {
+    next.mapPlaces ??= [];
+    const existing = next.mapPlaces.find(point => point.id === newPlace.id);
+    if (existing && !same(existing, newPlace)) throw new EditConflict('This map pin has changed.', false);
+    if (!existing) next.mapPlaces.push(newPlace);
+  }
   if (group === 'packing') next.packing ??= [];
   const items = day ? day.activities : next[group];
   const index = items.findIndex(({ id }) => id === (before ?? after).id);
@@ -45,6 +51,12 @@ export function applyEdit(plan, { group, date, before, after }, keep = false) {
   } else {
     if (index === -1) throw new EditConflict('This item was removed on another device.', false);
     items[index] = patchFields(items[index], before, after, keep);
+  }
+  if (group === 'activities' && after && targetDate && targetDate !== date) {
+    const target = next.days.find(item => item.date === targetDate);
+    if (!target || target.activities.some(item => item.id === after.id)) throw new EditConflict('Cannot move this event to that day.', false);
+    const sourceIndex = items.findIndex(item => item.id === after.id);
+    target.activities.push(items.splice(sourceIndex, 1)[0]);
   }
   return next;
 }

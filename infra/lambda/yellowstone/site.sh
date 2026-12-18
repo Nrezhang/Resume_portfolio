@@ -6,7 +6,7 @@ account=767397760523
 distribution=E2PWX5RRZL741F
 table="arn:aws:dynamodb:us-east-1:$account:table/henry-portfolio-content"
 source_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-keys=(yellowstone yellowstone/ yellowstone/index.html yellowstone/style.css yellowstone/app.js yellowstone/sync.mjs yellowstone/routes.json yellowstone/lodge.jpg)
+keys=(yellowstone yellowstone/ yellowstone/index.html yellowstone/style.css yellowstone/app.js yellowstone/calendar.mjs yellowstone/sync.mjs yellowstone/routes.json yellowstone/lodge.jpg)
 
 upload() {
   aws s3api put-object --bucket "$bucket" --expected-bucket-owner "$account" \
@@ -22,6 +22,7 @@ case "${1:-}" in
     upload yellowstone/lodge.jpg lodge.jpg 'image/jpeg'
     upload yellowstone/style.css style.css 'text/css; charset=utf-8'
     upload yellowstone/app.js app.js 'text/javascript; charset=utf-8'
+    upload yellowstone/calendar.mjs calendar.mjs 'text/javascript; charset=utf-8'
     upload yellowstone/sync.mjs sync.mjs 'text/javascript; charset=utf-8'
     upload yellowstone/routes.json routes.json 'application/json; charset=utf-8'
     for key in "${keys[@]:0:3}"; do

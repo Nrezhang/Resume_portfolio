@@ -24,6 +24,17 @@ function validPayment(item) {
     status(item.payer, ['', '0', '1']) && status(item.split, ['even', '0', '1']);
 }
 
+function optionalPayment(item) {
+  return ['estimate', 'actual', 'payer', 'split'].every(key => item[key] === undefined) || validPayment(item);
+}
+
+function validSchedule(item) {
+  const { time = '', endTime = '', clockBasis } = item;
+  if (!clock(time) || !clock(endTime) || (clockBasis !== undefined && clockBasis !== 'mountain')) return false;
+  if (!endTime) return true;
+  return Boolean(time) && (endTime > time || (endTime === '00:00' && time !== '00:00'));
+}
+
 function validPlan(plan) {
   if (!plan || Buffer.byteLength(JSON.stringify(plan)) > 175000) return false;
   return Array.isArray(plan.travelers) && plan.travelers.length === 2 && Array.from(plan.travelers).every(named) &&
@@ -36,17 +47,17 @@ function validPlan(plan) {
       return day && isoDay(day.date) && (index === 0 || plan.days[index - 1].date < day.date) &&
         named(day.title) && (day.stayPlace === undefined || id(day.stayPlace)) && text(day.stay, 180) && text(day.notes) &&
         list(day.activities, (activity) => activity && id(activity.id) && named(activity.title) &&
-          clock(activity.time) && text(activity.place, 180) && text(activity.notes) &&
+          clock(activity.time) && validSchedule(activity) && optionalPayment(activity) && text(activity.place, 180) && text(activity.notes) &&
           status(activity.status, ['Planned', 'Proposed', 'Confirmed']));
     }) &&
     (plan.packing === undefined || list(plan.packing, (item) => item && id(item.id) && named(item.title) &&
       status(item.priority, ['Essential', 'Optional']) && (item.bag0 || item.bag1) &&
       [item.bag0, item.bag1].every((state) => status(state, ['', 'To buy', 'To pack', 'Packed'])))) &&
     list(plan.bookings, (booking) => booking && id(booking.id) && named(booking.title) &&
-      text(booking.date, 80) && text(booking.details) && bookingUrl(booking.url) &&
+      text(booking.date, 80) && text(booking.details) && bookingUrl(booking.url) && validSchedule(booking) && (!booking.time || booking.itineraryDay) &&
       (booking.place === undefined || text(booking.place, 180)) &&
       (booking.itineraryDay === undefined || booking.itineraryDay === '' || plan.days.some(day => day.date === booking.itineraryDay)) &&
-      ((booking.estimate === undefined && booking.actual === undefined && booking.payer === undefined && booking.split === undefined) || validPayment(booking)) &&
+      optionalPayment(booking) &&
       status(booking.status, ['To book', 'Optional', 'Confirmed'])) &&
     list(plan.expenses, (expense) => expense && id(expense.id) && named(expense.title) &&
       validPayment(expense));

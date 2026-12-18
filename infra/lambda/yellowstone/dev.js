@@ -14,6 +14,7 @@ const files = {
   '/yellowstone/app.js': ['app.js', 'text/javascript'],
   '/yellowstone/lodge.jpg': ['lodge.jpg', 'image/jpeg'],
   '/yellowstone/style.css': ['style.css', 'text/css'],
+  '/yellowstone/calendar.mjs': ['calendar.mjs', 'text/javascript'],
   '/yellowstone/sync.mjs': ['sync.mjs', 'text/javascript'],
   '/yellowstone/routes.json': ['routes.json', 'application/json'],
 };
@@ -39,9 +40,10 @@ createServer(async (request, response) => {
   if (pathname === '/api/yellowstone' && request.method === 'GET') {
     return json(response, 200, { localPreview: true });
   }
-  if (pathname !== '/api/yellowstone/plan') return json(response, 404, { message: 'Not found.' });
+  const addressSearch = pathname === '/api/yellowstone/address' && request.method === 'POST';
+  if (!addressSearch && pathname !== '/api/yellowstone/plan') return json(response, 404, { message: 'Not found.' });
   if (request.method === 'GET') return json(response, 200, state);
-  if (request.method !== 'PUT') return json(response, 405, { message: 'Method not allowed.' });
+  if (!addressSearch && request.method !== 'PUT') return json(response, 405, { message: 'Method not allowed.' });
 
   try {
     let raw = '';
@@ -50,6 +52,10 @@ createServer(async (request, response) => {
       if (Buffer.byteLength(raw) > 180000) return json(response, 413, { message: 'Trip data is too large.' });
     }
     const update = JSON.parse(raw);
+    if (addressSearch) {
+      const result = await require('./address').findAddress(update?.address);
+      return json(response, result.status, result.body);
+    }
     if (!update || !validUpdate(update)) return json(response, 400, { message: 'Some trip fields are invalid.' });
     if (update.revision !== state.revision) {
       return json(response, 409, { message: 'Someone else updated the trip. Reload the latest copy and try again.' });
