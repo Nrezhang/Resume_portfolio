@@ -79,7 +79,18 @@
       </section>
     </section>
   </main>
-  <div id="save-confirmation" aria-hidden="true" hidden><span>✓</span> Saved</div>
+  <dialog id="event-popup" aria-labelledby="event-title" closedby="any">
+    <header class="dialog-top">
+      <h2 id="event-title"></h2>
+      <button type="button" class="quiet" id="event-close" autofocus>Close</button>
+    </header>
+    <p id="event-when" class="details"></p>
+    <div id="event-body"></div>
+    <footer class="event-actions">
+      <button type="button" id="event-edit">Edit</button>
+      <button type="button" class="quiet" id="event-map">Show on map</button>
+    </footer>
+  </dialog>
   <dialog id="editor" aria-labelledby="edit-title">
     <form id="edit-form">
       <header class="dialog-top">
@@ -91,7 +102,7 @@
       <footer class="dialog-actions">
         <button id="remove-item" type="button" class="danger" hidden>Remove</button>
         <button id="apply-conflict" type="button" class="quiet" hidden>Keep my edit</button>
-        <button id="save-item" type="submit">Save changes</button>
+        <button id="save-item" type="submit"><svg class="save-check" aria-hidden="true" viewBox="0 0 16 16"><path pathLength="1" d="M2 8l4 4 8-9"/></svg><span>Save changes</span></button>
       </footer>
     </form>
   </dialog>
