@@ -65,8 +65,14 @@
 }
 
 
-/* Keep the topic controls in place while the composer or work panel opens. */
-.home-portfolio .chat-quick-actions { margin: 0 auto 12px; }
+/* Results expand below the controls so switching topics keeps the same targets. */
+.home-portfolio .chat-quick-actions { margin: 16px auto 0; }
+.home-portfolio > .chat-suggestions {
+  width: min(760px, 100%); margin: 14px auto 0; padding-inline: 12px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+}
+.chat-suggestions .suggestion-row:first-child { border-top: 0; }
+.chat-suggestions .suggestion-row:focus-visible { outline-offset: -3px; }
 .action-icons { display: inline-grid; place-items: center; }
 .action-icons svg, .chat-send svg { grid-area: 1 / 1; }
 .action-icons svg:last-child, .chat-send svg:last-child,
@@ -87,12 +93,7 @@
   .chat-quick-actions [aria-expanded="true"] svg:last-child, .chat-send[data-sent="true"] svg:last-child { filter: none; scale: 1; }
   .chat-send[data-sent="true"] { animation: sent-pulse 220ms ease-out; }
   @keyframes sent-pulse { 50% { transform: scale(1.08); } }
-  .chat-expanded-cards, .chat-suggestions { animation: home-reveal 170ms ease-out; }
-  @keyframes home-reveal { from { clip-path: inset(0 0 100% round 8px); } to { clip-path: inset(0 round 0); } }
-  @supports (interpolate-size: allow-keywords) {
-    .chat-suggestions { interpolate-size: allow-keywords; height: auto; transition: height 170ms ease-out; }
-    @starting-style { .chat-suggestions { height: 0; } }
-  }
+
 }
 @media (pointer: coarse), (max-width: 760px) {
   .chat-shell :is(.chat-icon, .revamp-notice button, .chat-send, .chat-composer-close) {
@@ -108,4 +109,17 @@
   .chat-sidebar { overflow-y: auto; overscroll-behavior: contain; }
   .chat-sidebar > * { flex-shrink: 0; }
   .chat-sidebar .profile-settings-panel { position: fixed; inset: 8px auto auto 8px; max-height: calc(100dvh - 16px); }
+}
+
+.chat-expanded-cards, .chat-suggestions { overflow: clip; }
+@media (max-width: 760px) {
+  .drawer-overlay { visibility: hidden; opacity: 0; pointer-events: none; }
+  .drawer-open .drawer-overlay { visibility: visible; opacity: 1; pointer-events: auto; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .drawer-overlay { transition: opacity 180ms ease, visibility 180ms; }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
+  .chat-sidebar { transition: width 170ms ease-out; }
+  .chat-main { transition: margin-left 170ms ease-out; }
 }

@@ -30,9 +30,10 @@ test('all homepage expansions preserve the draft and restore focus on close', as
   const input = screen.getByRole('textbox', { name: 'Ask Henry' });
   fireEvent.change(input, { target: { value: 'A question in progress' } });
   fireEvent.click(screen.getByRole('button', { name: 'Ask about me' }));
-  expect(screen.getByRole('region', { name: 'Ask about me suggestions' })).toBeVisible();
+  await waitFor(() => expect(screen.getByRole('region', { name: 'Ask about me suggestions' })).toBeVisible());
   const about = screen.getByRole('button', { name: 'Ask about me' });
   expect(about).toHaveAttribute('aria-expanded', 'true');
+  expect(input.compareDocumentPosition(about) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Projects' }));
   expect(screen.queryByRole('region', { name: 'Ask about me suggestions' })).not.toBeInTheDocument();
   fireEvent.click(about);
@@ -41,7 +42,7 @@ test('all homepage expansions preserve the draft and restore focus on close', as
   await waitFor(() => expect(screen.getByRole('button', { name: 'Ask about me' })).toHaveFocus());
   for (const label of ['Projects', 'Experience']) {
     fireEvent.click(screen.getByRole('button', { name: label }));
-    expect(screen.getByRole('link', { name: label === 'Projects' ? /View all projects/ : /View experience/ })).toBeVisible();
+    await waitFor(() => expect(screen.getByRole('link', { name: label === 'Projects' ? /View all projects/ : /View experience/ })).toBeVisible());
     if (label === 'Projects') expect(within(screen.getByRole('region', { name: 'Highlighted projects' })).getByRole('link', { name: /LLaMA 3.1 Fine-Tuning/ })).toBeVisible();
     else {
       expect(within(screen.getByRole('region', { name: 'Recent experience' })).getByText('U.S. Department of the Treasury')).toBeVisible();
@@ -51,7 +52,7 @@ test('all homepage expansions preserve the draft and restore focus on close', as
     await waitFor(() => expect(screen.getByRole('button', { name: label })).toHaveFocus());
   }
   fireEvent.click(screen.getByRole('button', { name: 'Beyond work' }));
-  expect(screen.getByRole('button', { name: 'What’s your story?' })).toBeVisible();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'What’s your story?' })).toBeVisible());
   fireEvent.click(screen.getByRole('button', { name: 'Close suggestions' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Beyond work' })).toHaveFocus());
   expect(input).toHaveValue('A question in progress');
@@ -126,10 +127,10 @@ test('profile settings persist the theme, expose demo usage, and restore focus',
   fireEvent.click(screen.getByRole('button', { name: 'Light', exact: true }));
   expect(document.documentElement).toHaveAttribute('data-theme', 'light');
   expect(localStorage.getItem('portfolio-theme')).toBe('light');
-  expect(screen.getByRole('region', { name: 'Profile settings' })).toBeVisible();
+  await waitFor(() => expect(screen.getByRole('region', { name: 'Profile settings' })).toBeVisible());
   fireEvent.click(screen.getByRole('button', { name: 'Dark', exact: true }));
   expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
-  expect(screen.getByRole('region', { name: 'Profile settings' })).toBeVisible();
+  await waitFor(() => expect(screen.getByRole('region', { name: 'Profile settings' })).toBeVisible());
   expect(screen.getByText('Not enabled')).toBeInTheDocument();
   fireEvent.keyDown(screen.getByRole('button', { name: 'Close settings' }), { key: 'Escape' });
   expect(trigger).toHaveFocus();

@@ -63,7 +63,7 @@ export default function PortfolioLayout() {
   return <div className={`chat-shell ${collapsed ? 'sidebar-collapsed' : ''} ${mobileOpen ? 'drawer-open' : ''}`}>
     <a className="chat-skip" href="#main-content">Skip to content</a>
     <header className="chat-mobile-header" inert={mobileOpen ? '' : undefined}><button ref={opener} className="chat-icon" aria-label="Open navigation" aria-expanded={mobileOpen} aria-controls="portfolio-sidebar" onClick={() => setMobileOpen(true)}><FiMenu /></button><Link to="/">Portfolio</Link></header>
-    {mobileOpen && <button className="drawer-overlay" aria-label="Close navigation" tabIndex={-1} onClick={() => setMobileOpen(false)} />}
+    <button className="drawer-overlay" aria-label="Close navigation" aria-hidden={!mobileOpen} disabled={!mobileOpen} tabIndex={-1} onClick={() => setMobileOpen(false)} />
     <motion.aside drag={mobileOpen && !reduceMotion ? 'x' : false}
       dragConstraints={{ left: 0, right: 0 }} dragElastic={{ left: 0.45, right: 0.12 }} dragMomentum={false}
       onDragEnd={(_, { offset }) => { if (mobileOpen && offset.x < -64) setMobileOpen(false); }}
