@@ -51,7 +51,7 @@
       </div>
       <section id="itinerary">
         <div class="day-navigation">
-          <div id="dates" class="dates" aria-label="Trip dates"></div>
+          <div class="date-window"><div id="dates" class="dates" aria-label="Trip dates"></div></div>
           <a class="agenda-shortcut" href="#agenda">Day plan <span aria-hidden="true">↓</span></a>
         </div>
         <div class="planning-grid">
@@ -94,7 +94,7 @@
   <dialog id="editor" aria-labelledby="edit-title">
     <form id="edit-form">
       <header class="dialog-top">
-        <h2 id="edit-title"></h2>
+        <h2 id="edit-title" tabindex="-1" autofocus></h2>
         <button type="button" class="quiet" id="close-editor">Cancel</button>
       </header>
       <div id="edit-fields" class="fields"></div>
@@ -102,7 +102,7 @@
       <footer class="dialog-actions">
         <button id="remove-item" type="button" class="danger" hidden>Remove</button>
         <button id="apply-conflict" type="button" class="quiet" hidden>Keep my edit</button>
-        <button id="save-item" type="submit">Save changes</button>
+        <button id="save-item" type="submit"><svg class="save-check" aria-hidden="true" viewBox="0 0 16 16"><path pathLength="1" d="M2 8l4 4 8-9"/></svg><span>Save changes</span></button>
       </footer>
     </form>
   </dialog>

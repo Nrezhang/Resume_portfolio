@@ -3,6 +3,7 @@ import { useReducedMotion } from 'motion/react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { FiArrowDownRight, FiArrowUpRight, FiChevronDown, FiGitBranch, FiList } from 'react-icons/fi';
 import { useContent } from '../../content/ContentContext';
+import AccordionBody from '../common/AccordionBody';
 import SectionHeading from '../common/SectionHeading';
 import SkillTags from '../common/SkillTags';
 import Card from '../ui/Card';
@@ -30,6 +31,7 @@ export default function ExperienceSection({ limit, editor }) {
   // keyboard destinations and detail cards are limited to work roles.
   const timeline = useMemo(() => buildTimeline(content.experience, content.education), [content.experience, content.education]);
   const workItems = useMemo(() => timeline.items.filter((item) => item.kind === 'work'), [timeline]);
+  const [animateDetails, setAnimateDetails] = useState(false);
   const [expanded, setExpanded] = useState(() => {
     const first = timeline.items.find((item) => item.kind === 'work');
     return first ? { [first.id]: true } : {};
@@ -47,6 +49,7 @@ export default function ExperienceSection({ limit, editor }) {
     }
     pendingDetailScroll.current = { id: detailTargetId(item), focusEntry };
     setActiveDetailId(id);
+    setAnimateDetails(false);
     setExpanded(item.kind === 'work' ? { [id]: true } : {});
     detailScrollLock.current = Date.now() + (reduceMotion ? 0 : 1200);
   }, [timeline, reduceMotion, navigate]);
@@ -193,16 +196,21 @@ export default function ExperienceSection({ limit, editor }) {
               <div className="experience-copy">
                 <h3>{item.role}</h3>
                 <p className="experience-company"><a href={item.url} target="_blank" rel="noreferrer">{item.company} <FiArrowUpRight aria-hidden="true" /></a></p>
-                <p className={isExpanded ? 'experience-description' : 'experience-description is-collapsed'}>{item.description}</p>
+                <p className="experience-description">{item.description}</p>
                 {immersive && <button type="button" className="experience-expand" aria-expanded={isExpanded} aria-controls={`experience-more-${item.id}`}
                   aria-label={`${isExpanded ? 'Hide' : 'Show'} details for ${item.role} at ${item.company}`}
-                  onClick={() => setExpanded((current) => ({ ...current, [item.id]: !current[item.id] }))}>
+                  onClick={() => {
+                    setAnimateDetails(true);
+                    setExpanded((current) => ({ ...current, [item.id]: !current[item.id] }));
+                  }}>
                   {isExpanded ? 'Less detail' : 'Details & highlights'} <FiChevronDown aria-hidden="true" />
                 </button>}
-                <div id={`experience-more-${item.id}`} hidden={!isExpanded} className="experience-more">
-                  {item.highlights?.length > 0 && <ul className="experience-highlights">{item.highlights.map((highlight) => <li key={highlight}>{highlight}</li>)}</ul>}
-                  <SkillTags items={item.skills} />
-                </div>
+                <AccordionBody id={`experience-more-${item.id}`} open={isExpanded} animate={animateDetails}>
+                  <div className="experience-more">
+                    {item.highlights?.length > 0 && <ul className="experience-highlights">{item.highlights.map((highlight) => <li key={highlight}>{highlight}</li>)}</ul>}
+                    <SkillTags items={item.skills} />
+                  </div>
+                </AccordionBody>
               </div>
             </Card>
           );

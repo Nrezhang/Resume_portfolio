@@ -1,0 +1,18 @@
+.accordion-body { display: grid; grid-template-rows: 1fr; }
+/* Keep the closing track measurable even when a reset forces [hidden] to display: none. */
+.accordion-body[hidden] { display: grid !important; grid-template-rows: 0fr; visibility: hidden; }
+.accordion-clip { min-height: 0; overflow: clip; display: flow-root; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .accordion-body[data-animate="true"] {
+    transition: grid-template-rows 220ms ease-in-out, visibility 0s;
+  }
+  .accordion-body[data-animate="true"][hidden] {
+    transition-delay: 0s, 220ms;
+  }
+}
+
+.chat-shell .about-index-trigger[aria-expanded="true"] .about-index-toggle,
+.chat-shell .school-index-trigger[aria-expanded="true"] .school-index-toggle,
+.chat-shell .school-index-coursework-trigger[aria-expanded="true"] svg,
+.chat-shell .experience-expand[aria-expanded="true"] svg { color: var(--action-blue); }

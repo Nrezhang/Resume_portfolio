@@ -21,8 +21,7 @@ function App() {
       <Route path="resume" element={<ResumePage />} />
       <Route path="profile" element={<PortfolioContentPage section="profile" />} />
       <Route path="about" element={<Navigate to="/profile" replace />} />
-      <Route path="projects" element={<PortfolioContentPage section="projects" />} />
-      <Route path="projects/:projectId" element={<PortfolioContentPage section="projects" />} />
+      <Route path="projects/:projectId?" element={<PortfolioContentPage section="projects" />} />
       <Route path="experience" element={<PortfolioContentPage section="experience" />} />
       <Route path="education" element={<PortfolioContentPage section="education" />} />
       <Route path="skills" element={<PortfolioContentPage section="skills" />} />

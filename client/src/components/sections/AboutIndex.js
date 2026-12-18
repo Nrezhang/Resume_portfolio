@@ -1,19 +1,25 @@
-import React from 'react';
+import React, { useState } from 'react';
+import AccordionBody from '../common/AccordionBody';
 import { Link } from 'react-router-dom';
 import { FiArrowDownRight, FiArrowUpRight, FiPlus } from 'react-icons/fi';
 import { useContent } from '../../content/ContentContext';
 import '../../styles/about.css';
 
 function IndexEntry({ number, title, subtitle, children, open = false }) {
+  const [expanded, setExpanded] = useState(open);
+  const bodyId = `about-detail-${number}`;
   return (
-    <details className="about-index-entry" open={open}>
-      <summary>
+    <section className="about-index-entry" data-expanded={expanded}>
+      <h2><button type="button" className="about-index-trigger" aria-expanded={expanded}
+        aria-controls={bodyId} onClick={() => setExpanded((current) => !current)}>
         <span className="about-index-number" aria-hidden="true">{number}</span>
-        <h2><span className="about-index-title">{title}</span><span className="about-index-subtitle">{subtitle}</span></h2>
+        <span><span className="about-index-title">{title}</span><span className="about-index-subtitle">{subtitle}</span></span>
         <FiPlus className="about-index-toggle" aria-hidden="true" />
-      </summary>
-      <div className="about-index-detail">{children}</div>
-    </details>
+      </button></h2>
+      <AccordionBody id={bodyId} open={expanded}>
+        <div className="about-index-detail">{children}</div>
+      </AccordionBody>
+    </section>
   );
 }
 

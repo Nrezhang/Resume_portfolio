@@ -161,8 +161,8 @@
   .chat-mobile-header { height: 58px; display: flex; align-items: center; gap: 13px; padding: 0 16px; background: #0c0c0c; border-bottom: 1px solid #202020; }
   .chat-mobile-header > a { font-weight: 550; font-size: 15px; }
   .chat-mobile-header > span { font-size: 10px; color: #999; margin-left: auto; }
-  .chat-sidebar { transform: translateX(-100%); visibility: hidden; transition: transform 180ms ease, visibility 180ms; padding: 22px 16px 24px !important; }
-  .drawer-open .chat-sidebar { transform: translateX(0); visibility: visible; }
+  .chat-sidebar { translate: -100% 0; touch-action: pan-y pinch-zoom; visibility: hidden; transition: translate 180ms ease, visibility 180ms; padding: 22px 16px 24px !important; }
+  .drawer-open .chat-sidebar { translate: 0; visibility: visible; }
   .sidebar-collapsed .sidebar-label { display: initial; }
   .sidebar-collapsed .chat-new { justify-content: flex-start; padding-inline: 14px; }
   .desktop-collapse { display: none; }

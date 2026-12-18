@@ -27,7 +27,6 @@
 .school-index-entry[data-expanded="true"] .school-index-name, .school-index-trigger:hover .school-index-name { color: var(--school-index-accent); }
 .school-index-entry[data-expanded="true"] .school-index-toggle { transform: rotate(45deg); color: var(--green); }
 .school-index-body { padding: 0 0 8px; }
-.school-index-body[hidden] { display: none; }
 .school-index-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; color: var(--muted); font-size: 12px; margin-bottom: 16px; }
 .school-index-facts a { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; }
 .school-index-facts a:hover { color: var(--school-index-accent); }
@@ -35,7 +34,6 @@
 .school-index-row { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 28px; padding: 26px 0; border-top: 1px solid var(--line); }
 .school-index h4 { font: 500 12px/1.6 var(--sans); color: var(--muted); margin: 4px 0 0; }
 .school-index-coursework ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; padding: 20px 0 0; margin: 0; list-style: none; color: var(--body-copy); font-size: 12px; line-height: 1.6; }
-.school-index-coursework ul[hidden] { display: none; }
 .school-index-coursework-trigger { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 44px; margin-block: -8px; padding: 8px 0; border: 0; background: transparent; color: var(--body-copy); font: 500 13px/1.6 var(--sans); text-align: left; cursor: pointer; }
 .school-index-coursework-trigger:hover { color: var(--school-index-accent); }
 .school-index-coursework-trigger:focus-visible { outline: 2px solid var(--school-index-accent); outline-offset: 4px; }
