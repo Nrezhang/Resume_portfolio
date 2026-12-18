@@ -8,14 +8,10 @@ export default function EducationIndexPage() {
   const { content } = useContent();
   const location = useLocation();
   useEffect(() => {
-    const targets = content.education.flatMap((school) => [
-      `education-entry-${school.id}`,
-      ...(school.leadership || []).map((role) => `leadership-entry-${role.id}`),
-    ]);
-    const id = targets.find((target) => location.hash === `#${target}`);
+    const id = location.hash.slice(1);
     if (!id) return;
     const target = document.getElementById(id);
-    target?.closest('.school-index-entry')?.querySelector('.school-index-trigger[aria-expanded="false"]')?.click();
+    if (!target?.closest('.school-index-entry')) return;
     // Run after the route's scroll reset and any school expansion have committed.
     const frame = window.requestAnimationFrame(() => {
       target?.scrollIntoView({ behavior: 'instant', block: 'start' });
@@ -28,7 +24,7 @@ export default function EducationIndexPage() {
     <header className="education-index-hero">
       <h1 id="education-page-heading">Education <FiArrowDownRight aria-hidden="true" /></h1><p>A technical foundation. A wider perspective.</p>
     </header>
-    <EducationSection hideHeading />
+    <EducationSection hideHeading targetId={location.hash.slice(1)} />
     <footer className="education-index-footer"><span>From learning to building.</span><nav aria-label="Explore more of my portfolio"><Link to="/projects">Projects <FiArrowUpRight aria-hidden="true" /></Link><Link to="/experience">Experience <FiArrowUpRight aria-hidden="true" /></Link><Link to="/resume">Resume <FiArrowUpRight aria-hidden="true" /></Link></nav></footer>
   </main>;
 }

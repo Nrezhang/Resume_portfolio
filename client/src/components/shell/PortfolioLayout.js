@@ -18,13 +18,19 @@ export default function PortfolioLayout() {
   const sidebar = useRef(null);
   const opener = useRef(null);
   const location = useLocation();
+  const previousPath = useRef(null);
   const navigate = useNavigate();
   const { conversations, setDraft } = useChat();
   const { preference, setPreference } = useTheme();
 
   useEffect(() => {
     setMobileOpen(false);
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    // Project navigation positions the incoming detail or shelf after its fade.
+    const isProjects = (path) => /^\/projects(?:\/|$)/.test(path);
+    if (!(isProjects(previousPath.current) && isProjects(location.pathname))) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+    previousPath.current = location.pathname;
   }, [location.pathname]);
   useEffect(() => {
     if (!mobileOpen) return undefined;

@@ -93,8 +93,7 @@
 .experience-content .experience-section-immersive .experience-details-panel { container-type: inline-size; padding-top: 44px; }
 .experience-content .experience-section-immersive .experience-details-heading { padding-block: 26px 30px; }
 .experience-content .experience-copy h3 { font-size: 25px; }
-.experience-description.is-collapsed { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.experience-expand { display: inline-flex; align-items: center; gap: 10px; border: 0; border-bottom: 1px solid var(--line); padding: 8px 0; background: transparent; color: var(--green); font: 12px/1.5 var(--sans); cursor: pointer; }
+.experience-expand { min-height: 44px; display: inline-flex; align-items: center; gap: 10px; border: 0; border-bottom: 1px solid var(--line); padding: 8px 0; background: transparent; color: var(--green); font: 12px/1.5 var(--sans); cursor: pointer; }
 .experience-expand svg { transition: transform 180ms ease; }
 .experience-expand[aria-expanded="true"] svg { transform: rotate(180deg); }
 .experience-expand:focus-visible { outline: 2px solid var(--green); outline-offset: 4px; }

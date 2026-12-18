@@ -177,6 +177,9 @@ test('pinned navigation opens dedicated views and project details', async () => 
   fireEvent.click(screen.getByRole('link', { name: 'Explore project: LLaMA 3.1 Fine-Tuning' }));
   await screen.findByRole('heading', { name: 'LLaMA 3.1 Fine-Tuning', level: 1 });
   expect(screen.getByRole('link', { name: /Read capstone paper/ })).toHaveAttribute('target', '_blank');
+  expect(screen.getByRole('heading', { name: 'LLaMA 3.1 Fine-Tuning', level: 1 })).toHaveFocus();
+  fireEvent.click(screen.getByRole('link', { name: 'All projects' }));
+  await waitFor(() => expect(screen.getByRole('link', { name: 'Explore project: LLaMA 3.1 Fine-Tuning' })).toHaveFocus());
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Pinned navigation' })).getByRole('link', { name: 'About me' }));
   await screen.findByRole('heading', { name: "I'm Henry Zhang.", level: 1 });
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Pinned navigation' })).getByRole('link', { name: 'Resume' }));
