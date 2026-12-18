@@ -178,6 +178,15 @@ exports.handler = async (event) => {
       return response(200, await createSession(identity.email, 'yellowstone'));
     }
 
+    if (yellowstonePlan && method === 'POST' && route === '/yellowstone/address') {
+      if (!await isAuthenticated(event, 'yellowstone')) return response(401, { message: 'Please sign in again.' });
+      let payload;
+      try { payload = parseBody(event); }
+      catch { return response(400, { message: 'Enter a street address.' }); }
+      const result = await require('./yellowstone/address').findAddress(payload?.address);
+      return response(result.status, result.body);
+    }
+
     if (yellowstonePlan && route === '/yellowstone/plan' && ['GET', 'PUT'].includes(method)) {
       if (!await isAuthenticated(event, 'yellowstone')) return response(401, { message: 'Please sign in again.' });
       const table = process.env.CONTENT_TABLE;

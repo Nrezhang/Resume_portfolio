@@ -1,3 +1,4 @@
+import { calendarLayout, clockAt, clockLabel, eventTiming } from './calendar.mjs';
 import { applyEdit, EditConflict, budgetTotals } from './sync.mjs';
 
 const base = '/api/yellowstone';
@@ -174,6 +175,14 @@ async function showSignIn(config) {
 
 function accept(current, fit = false) {
   if (trip && current.revision <= trip.revision) return;
+  if (trip && tab === 'itinerary') {
+    const stops = plan => {
+      const day = plan.days[dayIndex];
+      const linked = plan.bookings.filter(b => b.itineraryDay === day.date);
+      return [day.stayPlace, ...day.activities.map(a => a.place), ...linked.map(b => b.place), plan.mapPlaces];
+    };
+    fit ||= JSON.stringify(stops(trip.plan)) !== JSON.stringify(stops(current.plan));
+  }
   places = { ...publicPlaces };
   for (const point of current.plan.mapPlaces || []) {
     places['trip-' + point.id] = [point.name, point.latitude, point.longitude, point.address];
@@ -277,40 +286,6 @@ function renderItinerary(fit) {
 
   const heading = el('div', 'day-head');
   heading.append(el('h2', '', day.title), button('Edit day', () => openEditor('day', day)));
-  const actions = el('div', 'list-head');
-  actions.append(el('h3', '', 'Activities'), button('Add activity', () => openEditor('activities', null, day.date), ''));
-  const list = el('ul', 'list');
-  for (const activity of [...day.activities].sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'))) {
-    const row = el('li', 'row activity');
-    const detail = el('div');
-    const [hour, minute] = activity.time.split(':');
-    const time = activity.time ? (Number(hour) % 12 || 12) + ':' + minute + (Number(hour) < 12 ? ' AM' : ' PM') : 'Any time';
-    const identity = el('div', 'activity-name');
-    identity.append(el('h3', '', activity.title), badge(activity.status));
-    detail.append(identity);
-    if (activity.place && Object.hasOwn(places, activity.place)) {
-      const location = button(places[activity.place][0], () => focusPin(activity.place), 'location-link');
-      location.setAttribute('aria-label', 'Show ' + places[activity.place][0] + ' on map');
-      detail.append(location);
-    } else if (activity.place) detail.append(el('p', 'details', activity.place));
-    if (activity.notes) {
-      const notes = el('p');
-      // Activity notes can include named HTTPS links; other text stays plain.
-      let offset = 0;
-      for (const match of activity.notes.matchAll(/\[([^\]\n]+)\]\((https:\/\/[^\s()]+)\)/g)) {
-        notes.append(activity.notes.slice(offset, match.index), link(match[1], match[2]));
-        offset = match.index + match[0].length;
-      }
-      notes.append(activity.notes.slice(offset));
-      detail.append(notes);
-    }
-    row.append(el('span', 'time', time), detail, button('Edit', () => openEditor('activities', activity, day.date)));
-    list.append(row);
-  }
-  for (const booking of bookingsOn(day.date)) {
-    list.append(bookingRow(booking));
-  }
-  if (!list.children.length) list.append(el('li', 'helper', 'No activities yet.'));
   const items = [heading];
   if (day.stayPlace && Object.hasOwn(places, day.stayPlace)) {
     const [name, , , address] = places[day.stayPlace];
@@ -322,23 +297,125 @@ function renderItinerary(fit) {
     items.push(stay);
   } else if (day.stay) items.push(el('p', 'stay', 'Stay · ' + day.stay));
   if (day.notes) items.push(el('p', 'notes', day.notes));
-  items.push(actions, list);
+  const previous = $('agenda').dataset.date === day.date ? $('agenda').querySelector('.calendar-scroll')?.scrollTop : 0;
+  items.push(renderCalendar(day));
   $('agenda').replaceChildren(...items);
+  $('agenda').dataset.date = day.date;
+  $('agenda').querySelector('.calendar-scroll').scrollTop = previous || 0;
   updateMap(fit);
+}
+
+function notesWithLinks(raw) {
+  const notes = el('p', 'event-notes');
+  let offset = 0;
+  for (const match of raw.matchAll(/\[([^\]\n]+)\]\((https:\/\/[^\s()]+)\)/g)) {
+    notes.append(raw.slice(offset, match.index), link(match[1], match[2]));
+    offset = match.index + match[0].length;
+  }
+  notes.append(raw.slice(offset));
+  return notes;
+}
+
+function renderCalendar(day) {
+  const entries = [
+    ...day.activities.map(item => ({ group: 'activities', item })),
+    ...bookingsOn(day.date).map(item => ({ group: 'bookings', item })),
+  ];
+  const blocks = calendarLayout(entries);
+  const open = entries.filter(({ item }) => !item.time);
+  const section = el('div', 'daily-calendar');
+  const header = el('div', 'list-head calendar-head');
+  header.append(el('h3', '', 'Day calendar'), button('Add event', () => openEditor('activities', null, day.date), ''));
+  const scroll = el('div', 'calendar-scroll');
+  scroll.tabIndex = 0;
+  scroll.setAttribute('aria-label', 'Hourly calendar');
+  const ruler = el('div', 'calendar-ruler');
+  const first = Math.min(8, ...blocks.map(b => Math.floor(b.start / 60)));
+  const last = Math.min(24, Math.max(20, ...blocks.map(b => Math.ceil(b.displayEnd / 60))));
+  ruler.style.setProperty('--hours', last - first);
+  ruler.style.setProperty('--max-lanes', Math.max(1, ...blocks.map(b => b.lanes)));
+  const detail = el('div', 'calendar-detail');
+  detail.hidden = true;
+  function inspect(entry, trigger) {
+    const { item, group } = entry;
+    detail.hidden = false;
+    const head = el('div', 'event-detail-head');
+    head.append(el('strong', '', item.title), button('Close', () => { detail.hidden = true; trigger.focus(); }));
+    const actions = el('div', 'event-actions');
+    actions.append(button('Edit ' + groupNames[group], () => openEditor(group, item, day.date)));
+    if (places[item.place]) actions.append(button(places[item.place][0], () => focusPin(item.place), 'location-link'));
+    detail.replaceChildren(head, el('p', 'details', (group === 'bookings' ? 'Booking' : 'Activity') + ' · ' + eventTiming(item) + ' · ' + item.status), actions);
+    if (places[item.place]?.[3]) detail.append(el('p', 'details', places[item.place][3]));
+    const payment = eventPayment(item);
+    if (payment) detail.append(el('p', 'details', payment));
+    if (item.notes || item.details) detail.append(notesWithLinks(item.notes || item.details));
+    if (item.url) detail.append(link('Booking website', item.url));
+    head.querySelector('button').focus({preventScroll:true});
+  }
+  for (let h = first; h < last; h++) {
+    const time = clockAt(h * 60);
+    const line = el('div', 'hour-line');
+    line.append(el('span', 'hour-label', clockLabel(time)), button('+', () => openEditor('activities', null, day.date, mobileBag, {time}), 'hour-add'));
+    line.lastChild.setAttribute('aria-label', 'Add event at ' + clockLabel(time));
+    ruler.append(line);
+  }
+  const track = el('div', 'calendar-track');
+  for (const block of blocks) {
+    const { item, group, start, displayEnd, lane, lanes } = block;
+    const card = button('', () => inspect(block, card), 'calendar-event');
+    card.dataset.kind = group;
+    card.dataset.short = String(displayEnd - start <= 50);
+    card.style.setProperty('--offset', (start / 60) - first);
+    card.style.setProperty('--span', (Math.min(item.endTime ? block.end : displayEnd, 1440) - start) / 60);
+    card.style.setProperty('--lane', lane);
+    card.style.setProperty('--lanes', lanes);
+    const time = eventTiming(item);
+    card.setAttribute('aria-label', item.title + ', ' + time + ', ' + item.status);
+    card.title = item.title + ' · ' + time + ' · ' + item.status;
+    card.append(el('strong', '', item.title), el('small', '', time));
+    if (places[item.place]) card.append(el('span', 'calendar-place', places[item.place][0] + ' · ' + item.status));
+    track.append(card);
+  }
+  ruler.append(track);
+  scroll.append(ruler);
+  const shelf = el('details', 'open-events');
+  const summary = el('summary', '', 'Time open · ' + open.length);
+  shelf.append(summary);
+  shelf.open = !blocks.length;
+  for (const entry of open) {
+    const row = button('', () => inspect(entry, row), 'open-event');
+    row.append(el('span', '', entry.item.title), badge(entry.item.status));
+    shelf.append(row);
+  }
+  const sub = el('div', 'calendar-key');
+  const legacyTimes = entries.some(({item}) => item.time && !item.clockBasis);
+  sub.append(el('span', '', legacyTimes ? 'Local times as entered' : 'Mountain time'), el('span', 'key-activity', 'Activity'), el('span', 'key-booking', 'Booking'));
+  section.append(header, sub, detail);
+  if (open.length) section.append(shelf);
+  section.append(scroll);
+  return section;
 }
 
 function bookingsOn(date) {
   return trip.plan.bookings.filter(booking => booking.itineraryDay === date);
 }
 
+function eventPayment(item) {
+  if (item.actual != null) {
+    const payer = trip.plan.travelers[item.payer];
+    return money.format(item.actual / 100) + (payer ? ' paid by ' + payer : ' paid');
+  }
+  return item.estimate == null ? '' : money.format(item.estimate / 100) + ' estimated';
+}
+
 function bookingRow(booking) {
   const row = el('li', 'row booking');
   const detail = el('div');
   detail.append(el('h3', '', booking.title), badge(booking.status));
-  const dates = [booking.itineraryDay, booking.date].filter(Boolean).join(' · ');
+  const dates = [booking.itineraryDay, booking.time && eventTiming(booking), booking.date].filter(Boolean).join(' · ');
   if (dates) detail.append(el('p', 'details', dates));
-  if (booking.actual != null) detail.append(el('p', 'details', money.format(booking.actual / 100) + ' paid'));
-  else if (booking.estimate != null) detail.append(el('p', 'details', money.format(booking.estimate / 100) + ' estimated'));
+  const payment = eventPayment(booking);
+  if (payment) detail.append(el('p', 'details', payment));
   if (Object.hasOwn(places, booking.place)) {
     const [name, , , address] = places[booking.place];
     const location = tab === 'itinerary' && window.L
@@ -483,8 +560,13 @@ function renderPacking(focusKey = document.activeElement.dataset.packKey) {
 
 function renderBudget() {
   const { travelers, bookings } = trip.plan;
-  const pricedBookings = bookings.filter(item => item.estimate != null || item.actual != null);
-  const expenses = [...trip.plan.expenses, ...pricedBookings];
+  const sources = new Map();
+  for (const booking of bookings) sources.set(booking, { group: 'bookings' });
+  for (const day of trip.plan.days) {
+    for (const activity of day.activities) sources.set(activity, { group: 'activities', date: day.date });
+  }
+  const pricedEvents = [...sources.keys()].filter(item => item.estimate != null || item.actual != null);
+  const expenses = [...trip.plan.expenses, ...pricedEvents];
   const totals = budgetTotals(expenses);
   const section = el('div', 'card');
   const header = el('div', 'section-head');
@@ -515,13 +597,13 @@ function renderBudget() {
     const payer = expense.payer === '' ? 'Payer unassigned' : 'Paid by ' + travelers[expense.payer];
     const split = expense.split === 'even' ? 'Split 50/50' : 'For ' + travelers[expense.split];
     detail.append(el('h3', '', expense.title), el('p', 'details', payer + ' · ' + split));
-    const isBooking = pricedBookings.includes(expense);
-    if (isBooking && Object.hasOwn(places, expense.place)) detail.append(el('p', 'details', places[expense.place][0]));
+    const source = sources.get(expense);
+    if (source && Object.hasOwn(places, expense.place)) detail.append(el('p', 'details', places[expense.place][0]));
     const amount = el('div', 'amount');
     amount.append(el('p', '', expense.actual === null ? '— actual' : money.format(expense.actual / 100) + ' actual'));
     amount.append(el('p', 'details', expense.estimate === null ? '— est.' : money.format(expense.estimate / 100) + ' est.'));
-    row.append(detail, amount, button(isBooking ? 'Edit booking' : 'Edit', () =>
-      openEditor(isBooking ? 'bookings' : 'expenses', expense)));
+    row.append(detail, amount, button(source ? 'Edit ' + groupNames[source.group] : 'Edit', () =>
+      openEditor(source?.group || 'expenses', expense, source?.date)));
     list.append(row);
   }
   if (!list.children.length) list.append(el('li', 'helper', 'No expenses yet.'));
@@ -533,7 +615,7 @@ function focusPin(place) {
   const marker = pinMarkers.get(place);
   if (!marker) return;
   if (window.matchMedia('(max-width: 850px)').matches) $('map-title').scrollIntoView({ block: 'start' });
-  const zoom = place === trip.plan.days[dayIndex].stayPlace ? Math.max(map.getZoom(), 16) : map.getZoom();
+  const zoom = places[place]?.[3] ? Math.max(map.getZoom(), 16) : map.getZoom();
   map.setView(marker.getLatLng(), zoom, { animate: false });
   marker.openPopup();
 }
@@ -604,7 +686,7 @@ function updateMap(fit) {
     content.append(el('strong', '', name));
     if (address) content.append(el('p', '', address));
     const stops = dayStops.filter(({ place }) => id === place);
-    for (const { title } of stops) content.append(el('p', '', title));
+    for (const stop of stops) content.append(el('p', '', stop.title + (stop.time ? ' · ' + eventTiming(stop) : '')));
     if (!['faithful', 'canyon'].includes(id)) {
       const params = new URLSearchParams({ api: '1', query: latitude + ',' + longitude });
       content.append(link('Open location', 'https://www.google.com/maps/search/?' + params));
@@ -631,7 +713,7 @@ function updateMap(fit) {
 }
 
 function locationField() {
-  return ['place', 'Map location', 'select', [['', 'No map location'], ...Object.entries(places).map(([id, [name]]) => [id, name])]];
+  return ['place', 'Map location', 'select', [['', 'No map location'], ['new-pin', 'Enter a street address…'], ...Object.entries(places).map(([id, [name]]) => [id, name])]];
 }
 
 function paymentFields() {
@@ -642,25 +724,125 @@ function paymentFields() {
   ];
 }
 
+function attachPinFields(fields, select, initial) {
+  const draft = edit;
+  const panel = el('fieldset', 'pin-fields');
+  panel.append(el('legend', '', 'New location'));
+  function field(name, label, placeholder) {
+    const wrapper = el('label', '', label);
+    const input = el('input');
+    input.name = name;
+    input.maxLength = 180;
+    input.placeholder = placeholder;
+    input.value = initial[name] || '';
+    wrapper.append(input);
+    panel.append(wrapper);
+    return input;
+  }
+  const address = field('pinAddress', 'Street address', 'Street number, street, city, state');
+  const search = button('Find address', () => lookup());
+  panel.append(search);
+  field('pinName', 'Place name (optional)', 'Restaurant, hotel, or trailhead');
+  const status = el('p', 'details');
+  status.setAttribute('role', 'status');
+  const choices = el('div', 'address-matches');
+  const mapDetails = el('details', 'address-map');
+  mapDetails.append(el('summary', '', 'Choose spot on map'));
+  const canvas = el('div', 'pin-picker');
+  mapDetails.append(canvas);
+  panel.append(status, choices);
+  if (window.L) panel.append(mapDetails);
+  fields.append(panel);
+  let picker, marker, currentSearch;
+  draft.point = initial.point;
+  function showPoint(point) {
+    draft.point = point;
+    choices.replaceChildren();
+    status.textContent = point.address ? 'Matched address: ' + point.address : 'Map location selected.';
+    if (picker) {
+      const position = [point.latitude, point.longitude];
+      if (marker) marker.setLatLng(position);
+      else marker = L.circleMarker(position, {radius: 7, color: '#962f3c', fillOpacity: .9}).addTo(picker);
+      picker.setView(position, 16);
+    }
+  }
+  function clearMatch() {
+    currentSearch = null;
+    draft.point = null;
+    choices.replaceChildren();
+    status.textContent = '';
+    if (marker) { marker.remove(); marker = null; }
+  }
+  const active = () => edit === draft && panel.isConnected && $('editor').open && select.value === 'new-pin';
+  function lookup() {
+    const query = address.value.trim();
+    if (query.length < 4) {
+      status.textContent = 'Enter the street number, street, city and state.';
+      address.focus();
+      return Promise.resolve(false);
+    }
+    if (currentSearch) return currentSearch;
+    choices.replaceChildren();
+    status.textContent = 'Finding address…';
+    const task = request('/address', { method: 'POST', body: JSON.stringify({address: query}) }).then(({matches}) => {
+      if (!active() || currentSearch !== task) return false;
+      if (matches.length === 1) { showPoint(matches[0]); return true; }
+      status.textContent = matches.length ? 'Choose the matching address.' : 'No match. Check the street number and city, or choose the spot on the map.';
+      for (const match of matches) choices.append(button(match.address, () => showPoint(match)));
+      return false;
+    }).catch(error => {
+      if (active() && currentSearch === task) status.textContent = error.message;
+      return false;
+    }).finally(() => { if (currentSearch === task) currentSearch = null; });
+    currentSearch = task;
+    return task;
+  }
+  draft.resolveAddress = () => choices.childElementCount ? Promise.resolve(false) : lookup();
+  address.addEventListener('input', clearMatch);
+  address.addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); lookup(); }
+  });
+  const update = () => { panel.disabled = panel.hidden = select.value !== 'new-pin'; };
+  select.addEventListener('change', () => { currentSearch = null; update(); });
+  update();
+  if (draft.point) showPoint(draft.point);
+  mapDetails.addEventListener('toggle', () => {
+    if (!mapDetails.open || !active()) return;
+    if (!picker) {
+      picker = L.map(canvas, {scrollWheelZoom:false}).setView(map?.getCenter() || places.bozeman.slice(1), Math.max(map?.getZoom() || 12, 10));
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      }).addTo(picker);
+      picker.on('click', ({latlng}) => {
+        currentSearch = null;
+        showPoint({latitude: latlng.lat, longitude: latlng.lng});
+      });
+    }
+    picker.invalidateSize();
+    if (draft.point) showPoint(draft.point);
+  });
+  $('editor').addEventListener('close', () => picker?.remove(), {once:true});
+}
+
+function eventFields(booking) {
+  const days = trip.plan.days.map(day => [day.date, dateText(day.date, {weekday: 'short', month: 'short', day: 'numeric'})]);
+  return [
+    ['title', 'Event name', 'text', true],
+    ['itineraryDay', 'Day', 'select', booking ? [['', 'Unscheduled'], ...days] : days],
+    ['time', 'Start (Mountain)', 'time'], ['endTime', 'End (Mountain)', 'time'],
+    locationField(), ['status', 'Status', 'select', booking ? ['To book', 'Optional', 'Confirmed'] : ['Planned', 'Proposed', 'Confirmed']],
+    [booking ? 'details' : 'notes', 'Details', 'textarea'],
+    ...(booking ? [['url', 'Booking link (HTTPS)', 'url'], ['date', 'Additional dates or date range', 'text']] : []),
+    ...paymentFields(),
+  ];
+}
+
 const fieldsFor = {
   day: () => [
     ['title', 'Day title', 'text', true], ['stay', 'Accommodation', 'text'], ['notes', 'Daily notes', 'textarea'],
   ],
-  activities: () => [
-    ['title', 'Activity', 'text', true], ['time', 'Start time (local)', 'time'],
-    ['status', 'Status', 'select', ['Planned', 'Proposed', 'Confirmed']],
-    locationField(),
-    ['notes', 'Details', 'textarea'],
-  ],
-  bookings: () => [
-    ['title', 'Reservation', 'text', true],
-    ['itineraryDay', 'Show on itinerary', 'select', [['', 'No day selected'],
-      ...trip.plan.days.map(day => [day.date, day.date + ' · ' + day.title])]],
-    ['date', 'Additional dates or date range', 'text'], locationField(),
-    ['status', 'Status', 'select', ['To book', 'Optional', 'Confirmed']],
-    ['url', 'Booking link (HTTPS)', 'url'], ['details', 'Reservation details', 'textarea'],
-    ...paymentFields(),
-  ],
+  activities: () => eventFields(false),
+  bookings: () => eventFields(true),
   packing: () => [
     ['title', 'Item', 'text', true], ['priority', 'Priority', 'select', ['Essential', 'Optional']],
     ...trip.plan.travelers.map((name, index) => ['bag' + index, name + '’s bag', 'select',
@@ -672,11 +854,11 @@ const fieldsFor = {
 };
 
 const defaults = {
-  activities: { status: 'Planned' }, bookings: { status: 'To book', split: 'even' }, expenses: { split: 'even' },
+  activities: { status: 'Planned', split: 'even' }, bookings: { status: 'To book', split: 'even' }, expenses: { split: 'even' },
 };
 const groupNames = { packing: 'packing item', activities: 'activity', bookings: 'booking', expenses: 'expense' };
 
-function openEditor(group, item = null, date = item?.date, bagIndex = mobileBag) {
+function openEditor(group, item = null, date = item?.date, bagIndex = mobileBag, initial = {}) {
   if (saving) return;
   if (group === 'packing') {
     defaults.packing = { priority: 'Essential',
@@ -691,10 +873,35 @@ function openEditor(group, item = null, date = item?.date, bagIndex = mobileBag)
   $('apply-conflict').hidden = true;
   pendingConflict = null;
   $('remove-item').hidden = !item || !groupNames[group];
+  const isEvent = group === 'bookings' || group === 'activities';
+  const fields = $('edit-fields');
+  fields.classList.toggle('event-fields', isEvent);
+  const costs = el('details', 'event-costs');
+  costs.open = tab === 'budget';
+  costs.append(el('summary', '', 'Budget & payment'));
+  if (isEvent && !item) {
+    $('edit-title').textContent = 'Add event';
+    const kind = el('label', '', 'Event type');
+    const select = el('select');
+    select.setAttribute('aria-label', 'Event type');
+    for (const [key, name] of [['activities', 'Activity'], ['bookings', 'Booking']]) {
+      select.add(new Option(name, key, false, group === key));
+    }
+    kind.append(select); fields.append(kind);
+    select.addEventListener('change', () => {
+      const draft = Object.fromEntries(new FormData($('edit-form')));
+      draft.details = draft.notes ?? draft.details;
+      draft.notes = draft.details;
+      draft.point = edit.point;
+      if (draft.status !== 'Confirmed') delete draft.status;
+      openEditor(select.value, null, draft.itineraryDay || trip.plan.days[dayIndex].date, bagIndex, draft);
+    });
+  }
   for (const [name, label, type, choice] of fieldsFor[group]()) {
     const wrapper = el('label', '', label);
     const input = el(['textarea', 'select'].includes(type) ? type : 'input');
     input.name = name;
+    input.setAttribute('aria-label', label);
     if (type === 'select') {
       for (const option of choice) {
         const [value, optionLabel] = Array.isArray(option) ? option : [option, option];
@@ -713,12 +920,27 @@ function openEditor(group, item = null, date = item?.date, bagIndex = mobileBag)
         input.inputMode = 'decimal';
       } else input.maxLength = type === 'url' ? 2000 : name === 'date' ? 80 : 180;
     }
-    const value = item?.[name] ?? defaults[group]?.[name] ?? '';
-    input.value = type === 'number' && value !== '' ? (value / 100).toFixed(2) : value;
+    let value = item?.[name] ?? defaults[group]?.[name] ?? '';
+    if (isEvent && name === 'itineraryDay') value = group === 'activities' ? date : item ? item.itineraryDay || '' : trip.plan.days[dayIndex].date;
+    if (Object.hasOwn(initial, name)) value = initial[name];
+    if (name === 'place' && value && !Array.from(input.options).some(option => option.value === value)) {
+      input.add(new Option(value, value));
+    }
+    input.value = type === 'number' && value !== '' && !Object.hasOwn(initial, name) ? (value / 100).toFixed(2) : value;
     wrapper.append(input);
-    $('edit-fields').append(wrapper);
+    wrapper.dataset.field = name;
+    if (isEvent && ['estimate','actual','payer','split'].includes(name)) costs.append(wrapper);
+    else fields.append(wrapper);
+    if (isEvent && name === 'place') attachPinFields(fields, input, initial);
   }
-  $('editor').showModal();
+  if (isEvent) {
+    fields.append(costs);
+    if (item?.time && !item.clockBasis) {
+      fields.querySelector('[data-field="time"]').title = 'Existing start is in the originally entered local time. Enter new times in Mountain time.';
+      fields.querySelector('[data-field="endTime"]').after(el('p', 'details', 'Older event: check the time zone before updating its times to Mountain time.'));
+    }
+  }
+  if (!$('editor').open) $('editor').showModal();
 }
 
 function showConflict(error, operation) {
@@ -756,7 +978,7 @@ async function save(operation, keep = false) {
         const current = await request('/plan', {
           method: 'PUT', body: JSON.stringify({ plan, revision: snapshot.revision }),
         });
-        accept(current);
+        accept(current, Boolean(operation.newPlace || operation.after?.place !== operation.before?.place));
         $('editor').close();
         setSync(preview ? 'Saved locally' : 'Saved for both travelers');
         return;
@@ -800,6 +1022,43 @@ $('edit-form').addEventListener('submit', (event) => {
     const value = String(data.get(name) || '').trim();
     after[name] = type === 'number' ? (value === '' ? null : Math.round(Number(value) * 100)) : value;
   }
+  const operation = { ...edit };
+  if (edit.group === 'activities' || edit.group === 'bookings') {
+    if (after.endTime && (!after.time || (after.endTime <= after.time && !(after.endTime === '00:00' && after.time !== '00:00')))) {
+      $('edit-notice').textContent = 'Choose an end after the start. Use midnight for the end of the day.';
+      return;
+    }
+    if (after.time && !after.itineraryDay) {
+      $('edit-notice').textContent = 'Choose a day for this time.';
+      return;
+    }
+    if (!edit.before || edit.before.time !== after.time || (edit.before.endTime || '') !== after.endTime) after.clockBasis = 'mountain';
+    if (edit.group === 'activities') {
+      operation.targetDate = after.itineraryDay;
+      delete after.itineraryDay;
+    }
+    if (after.place === 'new-pin') {
+      if (!edit.point) {
+        const draft = edit;
+        draft.resolveAddress().then(found => {
+          if (found && edit === draft && draft.point && $('editor').open &&
+              $('edit-form').elements.place.value === 'new-pin') $('edit-form').requestSubmit();
+        });
+        return;
+      }
+      const id = crypto.randomUUID();
+      const name = String(data.get('pinName') || '').trim();
+      const entered = String(data.get('pinAddress') || '').trim();
+      const address = entered || edit.point.address || name;
+      if (!address) {
+        $('edit-notice').textContent = 'Give this map location a place name or street address.';
+        return;
+      }
+      operation.newPlace = { id, name: name || edit.point.address || entered, address,
+        latitude: edit.point.latitude, longitude: edit.point.longitude };
+      after.place = 'trip-' + id;
+    }
+  }
   if (edit.group === 'packing' && !after.bag0 && !after.bag1) {
     $('edit-notice').textContent = 'Choose at least one bag for this item.';
     return;
@@ -809,7 +1068,7 @@ $('edit-form').addEventListener('submit', (event) => {
     return;
   }
   if (groupNames[edit.group]) after.id = edit.before?.id || crypto.randomUUID();
-  save({ ...edit, after });
+  save({ ...operation, after });
 });
 $('edit-form').addEventListener('input', () => {
   $('edit-notice').textContent = '';

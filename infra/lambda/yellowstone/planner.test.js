@@ -133,3 +133,43 @@ test('bookings can carry an itinerary day, place and budget amounts without requ
   assert.equal(validBooking({ ...linked, actual: -1 }), false);
   assert.equal(validBooking({ ...linked, place: {} }), false);
 });
+
+test('calendar events keep their pin and price when rescheduled; old untimed records remain valid', async () => {
+  const { applyEdit } = await import('./public/sync.mjs');
+  const { calendarLayout, eventTiming } = await import('./public/calendar.mjs');
+  const [first, second] = example.days;
+  const pin = {id:'cafe', name:'Cafe', address:'Main St', latitude:45, longitude:-111};
+  const event = {id:'coffee', title:'Coffee', place:'trip-cafe', status:'Planned', notes:'',
+    time:'09:00', endTime:'10:30', estimate:1000, actual:null, split:'even', payer:''};
+  const added = applyEdit(example, {group:'activities', date:first.date, after:event, newPlace:pin});
+  const moved = applyEdit(added, {group:'activities', date:first.date, targetDate:second.date, before:event, after:event});
+  assert.ok(validPlan(moved));
+  assert.deepEqual(moved.mapPlaces, [pin]);
+  assert.equal(moved.days[1].activities[0].estimate, 1000);
+  assert.equal(moved.days[0].activities.length, 0);
+  assert.equal(eventTiming(event), '9 AM – 10:30 AM · 1h 30m');
+  const entry = time => ({item:{time}});
+  const blocks = calendarLayout([{item:event}, entry('09:30'), entry('10:30'), entry('')]);
+  assert.deepEqual(blocks.map(b => [b.lane,b.lanes]), [[0,2],[1,2],[0,1]]);
+  moved.days[1].activities[0].endTime = '08:30';
+  assert.equal(validPlan(moved), false);
+});
+
+test('address lookup requires a trip session and returns usable matches for a street address', async t => {
+  const route = '/yellowstone/address';
+  assert.equal((await handler(event('POST', route, {body:{address:'12 Main St'}}))).statusCode, 401);
+  t.mock.method(__testables.clients.dynamo, 'send', async () => ({ Item: { scope:{S:'yellowstone'}, expiresAt:{N:'9999999999'} } }));
+  const lookup = address => handler(event('POST', route, {token:'trip', body:{address}}));
+  assert.equal((await lookup('')).statusCode, 400);
+  const fetchMock = t.mock.method(globalThis, 'fetch', async url => {
+    assert.equal(url.searchParams.get('address'), '12 Main St, Bozeman, MT');
+    return {ok:true, json:async () => ({result:{addressMatches:[
+      {matchedAddress:'12 MAIN ST', coordinates:{x:-111, y:45}},
+      {matchedAddress:'Invalid', coordinates:{x:null, y:45}}
+    ]}})};
+  });
+  const result = await lookup('12 Main St, Unit 300, Bozeman, MT');
+  assert.deepEqual(JSON.parse(result.body).matches, [{address:'12 MAIN ST', latitude:45, longitude:-111}]);
+  fetchMock.mock.mockImplementation(async () => { throw new Error('offline'); });
+  assert.equal((await lookup('12 Main St')).statusCode, 503);
+});
